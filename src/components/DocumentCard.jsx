@@ -1,98 +1,74 @@
-import { FileText, PenLine, Share2, Brain } from "lucide-react";
+import { ChevronRight, Paperclip, PenLine, Share2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import ColorBadge from "./ColorBadge";
+import CategoryIcon from "./documents/CategoryIcon";
+import { canManage } from "./documents/categories";
+import { Badge, buttonClass, formatDate, statusTone } from "./ui";
 
-const emotionColors = {
-  trust: { bg: "bg-blue-50 dark:bg-blue-950", text: "text-blue-700 dark:text-blue-200", gradient: "from-blue-600 to-cyan-500" },
-  safety: { bg: "bg-emerald-50 dark:bg-emerald-950", text: "text-emerald-700 dark:text-emerald-200", gradient: "from-emerald-500 to-green-400" },
-  reminder: { bg: "bg-yellow-50 dark:bg-yellow-950", text: "text-yellow-700 dark:text-yellow-200", gradient: "from-yellow-400 to-amber-400" },
-  success: { bg: "bg-orange-50 dark:bg-orange-950", text: "text-orange-700 dark:text-orange-200", gradient: "from-orange-500 to-amber-500" },
-  family: { bg: "bg-pink-50 dark:bg-pink-950", text: "text-pink-700 dark:text-pink-200", gradient: "from-pink-500 to-rose-400" },
-  intelligence: { bg: "bg-purple-50 dark:bg-purple-950", text: "text-purple-700 dark:text-purple-200", gradient: "from-purple-600 to-fuchsia-500" },
-  risk: { bg: "bg-red-50 dark:bg-red-950", text: "text-red-700 dark:text-red-200", gradient: "from-red-600 to-rose-500" },
-  professional: { bg: "bg-slate-50 dark:bg-slate-800", text: "text-slate-700 dark:text-slate-200", gradient: "from-slate-600 to-gray-500" },
-};
+const linkCover = "after:absolute after:inset-0 after:rounded-2xl after:content-['']";
 
-export default function DocumentCard({ document }) {
-  const emotion = document.emotion || "trust";
-  const emotionColor = emotionColors[emotion];
+/**
+ * One document in a list. `layout` is "grid" (card) or "list" (compact row).
+ * The whole card opens the document; Share and Edit sit above that link.
+ */
+export default function DocumentCard({ document, layout = "grid" }) {
+  const manage = canManage(document.role || "owner");
+  const href = `/documents/${document.id}`;
+  const expiry = document.expiryDate ? formatDate(`${document.expiryDate}T00:00`) : "No expiry";
+
+  if (layout === "list") {
+    return (
+      <article className="group relative flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm transition hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-900">
+        <CategoryIcon category={document.category} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold text-slate-950 dark:text-white">
+            <Link to={href} className={`outline-none focus-visible:underline ${linkCover}`}>{document.title}</Link>
+          </h3>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-slate-500 dark:text-slate-400">
+            <span>{document.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>Expiry: {expiry}</span>
+            {document.file && <Paperclip size={13} aria-label="Has a file" />}
+          </p>
+        </div>
+        <Badge tone={statusTone(document.status)} className="hidden sm:inline-flex">{document.status}</Badge>
+        <ChevronRight size={18} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+      </article>
+    );
+  }
 
   return (
-    <div className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
-      {/* Color header */}
-      <div className={`h-2 bg-gradient-to-r ${emotionColor.gradient}`} />
-
-      <div className="p-5 space-y-4">
-        {/* Icon and Title */}
-        <div className="flex items-start gap-3">
-          <div className={`grid h-12 w-12 place-items-center rounded-lg ${emotionColor.bg} ${emotionColor.text} shrink-0`}>
-            <FileText size={24} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-lg font-semibold text-slate-950 dark:text-white">{document.title}</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{document.category}</p>
-          </div>
+    <article className="group relative flex flex-col rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-900">
+      <div className="flex items-start gap-3">
+        <CategoryIcon category={document.category} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold text-slate-950 dark:text-white">
+            <Link to={href} className={`outline-none focus-visible:underline ${linkCover}`}>{document.title}</Link>
+          </h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{document.category}</p>
         </div>
-
-        {/* Metadata */}
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3">
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Issued</p>
-            <p className="font-medium text-slate-900 dark:text-white mt-1">{document.issueDate}</p>
-          </div>
-          <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3">
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Expiry</p>
-            <p className="font-medium text-slate-900 dark:text-white mt-1">{document.expiry}</p>
-          </div>
-        </div>
-
-        {/* Status Badge */}
-        <div className="flex items-center justify-between">
-          <ColorBadge 
-            status={document.status.startsWith("Expire") ? "expiring" : "verified"}
-            size="sm"
-          >
-            {document.status}
-          </ColorBadge>
-          {document.sensitivity && (
-            <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
-              document.sensitivity === "High" 
-                ? "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300"
-                : "bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300"
-            }`}>
-              {document.sensitivity} Sensitivity
-            </span>
-          )}
-        </div>
-
-        {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <Link 
-            to={`/documents/${document.id}`} 
-            className="rounded-lg bg-slate-900 dark:bg-white px-3 py-2 text-center font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-slate-100 transition"
-          >
-            View
-          </Link>
-          <Link 
-            to={`/share/${document.id}`} 
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-blue-50 dark:bg-blue-950 px-3 py-2 font-medium text-blue-700 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900 transition"
-          >
-            <Share2 size={15} /> Share
-          </Link>
-          <Link
-            to={`/mindmap?focus=${document.category}`}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-purple-50 dark:bg-purple-950 px-3 py-2 font-medium text-purple-700 dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900 transition"
-          >
-            <Brain size={15} /> Map
-          </Link>
-          <Link
-            to={`/documents/${document.id}/edit`}
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-amber-50 dark:bg-amber-950 px-3 py-2 font-medium text-amber-700 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900 transition"
-          >
-            <PenLine size={15} /> Edit
-          </Link>
-        </div>
+        {document.file && <Paperclip size={16} className="mt-1 shrink-0 text-slate-400" aria-label="Has a file" />}
       </div>
-    </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Issued</dt>
+          <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{formatDate(`${document.issueDate}T00:00`)}</dd>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Expiry</dt>
+          <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{expiry}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <Badge tone={statusTone(document.status)}>{document.status}</Badge>
+        {manage && (
+          <div className="relative z-10 flex gap-1">
+            <Link to={`/share/${document.id}`} className={buttonClass("ghost", "sm")} aria-label={`Share ${document.title}`}><Share2 size={15} /> Share</Link>
+            <Link to={`/documents/${document.id}/edit`} className={buttonClass("ghost", "sm")} aria-label={`Edit ${document.title}`}><PenLine size={15} /> Edit</Link>
+          </div>
+        )}
+      </div>
+    </article>
   );
 }

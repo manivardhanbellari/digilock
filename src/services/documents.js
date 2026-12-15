@@ -1,17 +1,17 @@
 import { api, LONG_TIMEOUT } from "./api";
 
-const EXPIRING_SOON_DAYS = 60;
+export const EXPIRING_SOON_DAYS = 60;
 
-const categoryEmotions = {
-  Identity: "trust", Education: "intelligence", Health: "safety", Finance: "professional",
-  Vehicle: "success", Property: "professional", Family: "family", Others: "professional",
-};
+/** Whole days from today until a YYYY-MM-DD date (negative once it has passed). */
+export function daysUntil(date, now = new Date()) {
+  const [year, month, day] = date.split("-").map(Number);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return (Date.UTC(year, month - 1, day) - today) / 86400000;
+}
 
 export function getStatus(expiryDate, now = new Date()) {
   if (!expiryDate) return "No expiry";
-  const [year, month, day] = expiryDate.split("-").map(Number);
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = (Date.UTC(year, month - 1, day) - today) / 86400000;
+  const days = daysUntil(expiryDate, now);
   if (days < 0) return "Expired";
   if (days === 0) return "Expires today";
   if (days <= EXPIRING_SOON_DAYS) return `Expires in ${days} day${days === 1 ? "" : "s"}`;
@@ -24,14 +24,14 @@ export function maskNumber(number) {
   return number.slice(0, visibleFrom).replace(/[^\s-]/g, "X") + (visibleFrom === number.length ? "" : number.slice(visibleFrom));
 }
 
-// Adds what the pages display to a document returned by the server
+// Adds what the pages display to a document returned by the server.
+// `fields` uses the same names as the server's shareable fields.
 export function toViewDocument(document) {
   const expiry = document.expiryDate || "No expiry";
   return {
     ...document,
     expiry,
     status: getStatus(document.expiryDate),
-    emotion: categoryEmotions[document.category],
     fields: {
       ...Object.fromEntries(document.customFields.map(({ name, value }) => [name, value])),
       "Document Number": document.number,
@@ -45,10 +45,16 @@ const url = (id) => `/documents/${encodeURIComponent(id)}`;
 const upload = { timeout: LONG_TIMEOUT };
 
 export const documentService = {
-  create: (form, ownerId) => api.post("/documents", form, { ...upload, params: { owner: ownerId } }),
+  create: (form, ownerId) => api.post("/documents", form, { ...upload, params: { owner: ownerId || undefined } }),
   update: (id, form) => api.put(url(id), form, upload),
   extract: (form) => api.post("/documents/extract", form, upload),
   ask: (id, body) => api.post(`${url(id)}/ask`, { ...body, consent: true }, upload),
   getFile: (id, version) => api.get(`${url(id)}/file`, { ...upload, responseType: "blob", params: { version } }),
   remove: (id) => api.delete(url(id)),
+};
+
+export const shareService = {
+  list: () => api.get("/shares"),
+  create: (body) => api.post("/shares", body),
+  revoke: (id) => api.delete(`/shares/${encodeURIComponent(id)}`),
 };

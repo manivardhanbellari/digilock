@@ -1,169 +1,234 @@
-import { Plus, Search, Zap } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, FolderOpen, LayoutGrid, List, Network, Plus, Search, SearchX, Users, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import DocumentCard from "../components/DocumentCard";
+import { canAdd, CATEGORIES, ROLE_LABELS } from "../components/documents/categories";
 import LoadState from "../components/LoadState";
-import { Field } from "../components/ui";
+import StatCard from "../components/StatCard";
+import { Badge, buttonClass, EmptyState, IconButton, inputClass, Notice, PageHeader, Skeleton, Tabs } from "../components/ui";
 import { useDocuments } from "../hooks/useDocuments";
 import { useLoad } from "../hooks/useLoad";
+import { daysUntil } from "../services/documents";
 
-const categoryColors = {
-  All: { color: "from-slate-600 to-slate-500", icon: "📋" },
-  Identity: { color: "from-blue-600 to-cyan-500", icon: "👤" },
-  Education: { color: "from-purple-600 to-fuchsia-500", icon: "📚" },
-  Health: { color: "from-emerald-500 to-green-400", icon: "❤️" },
-  Finance: { color: "from-slate-600 to-gray-500", icon: "💳" },
-  Vehicle: { color: "from-orange-500 to-amber-500", icon: "🚗" },
-  Property: { color: "from-gray-700 to-slate-800", icon: "🏠" },
-  Family: { color: "from-pink-500 to-rose-400", icon: "👨‍👩‍👧" },
-  Others: { color: "from-slate-400 to-slate-500", icon: "📄" },
-};
+const VIEW_KEY = "diginest-documents-view";
+const SORTS = [
+  ["newest", "Newest first"],
+  ["title", "Title A to Z"],
+  ["expiry", "Expiring first"],
+];
+const EXPIRY_FILTERS = [
+  ["all", "Any expiry"],
+  ["soon", "Expiring within 60 days"],
+  ["expired", "Expired"],
+  ["none", "No expiry date"],
+];
 
-const categories = Object.keys(categoryColors);
+const isExpiringSoon = (doc) => doc.status.startsWith("Expires");
+const matchesExpiry = (doc, expiry) =>
+  expiry === "soon" ? isExpiringSoon(doc) : expiry === "expired" ? doc.status === "Expired" : expiry === "none" ? !doc.expiryDate : true;
+
+function sortDocuments(documents, sort) {
+  if (sort === "title") return [...documents].sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === "expiry") {
+    const key = (doc) => (doc.expiryDate ? daysUntil(doc.expiryDate) : Infinity);
+    return [...documents].sort((a, b) => key(a) - key(b));
+  }
+  return documents; // the server already sends newest first
+}
+
+/** Everyone whose documents this user may open: family groups joined and open emergency access. */
+function useVaults() {
+  const { data: family } = useLoad("/family");
+  const { data: emergency } = useLoad("/emergency");
+  return useMemo(() => {
+    const vaults = (family?.joined || []).map((link) => ({ ownerId: String(link.ownerId), name: link.owner?.name || "Family member", detail: link.relation, role: link.role }));
+    for (const item of emergency?.trustedBy || []) {
+      if (item.status === "Open" && !vaults.some((vault) => vault.ownerId === String(item.ownerId))) {
+        vaults.push({ ownerId: String(item.ownerId), name: item.owner?.name || "Emergency access", detail: "Emergency access", role: "view" });
+      }
+    }
+    return vaults;
+  }, [family, emergency]);
+}
 
 export default function Documents() {
   const [params, setParams] = useSearchParams();
-  const owner = params.get("owner");
+  const owner = params.get("owner") || "";
   const expiry = params.get("expiry") || "all";
-  const { documents, loading, error } = useDocuments(owner);
-  const { data: family } = useLoad("/family");
-  const addLink = owner ? `/documents/add?owner=${encodeURIComponent(owner)}` : "/documents/add";
-  const setParam = (key, value) => setParams((current) => { value ? current.set(key, value) : current.delete(key); return current; });
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
+  const category = params.get("category") || "All";
+  const sort = params.get("sort") || "newest";
+  const query = params.get("q") || "";
+  const [layout, setLayout] = useState(() => localStorage.getItem(VIEW_KEY) || "grid");
+  const { documents, loading, error, reload } = useDocuments(owner);
+  const vaults = useVaults();
+  const vault = vaults.find((item) => item.ownerId === owner);
+  const role = owner ? documents[0]?.role || vault?.role || "view" : "owner";
 
-  const filtered = useMemo(() => {
-    return documents.filter((document) => {
-      const matchesCategory = category === "All" || document.category === category;
-      const matchesQuery = document.title.toLowerCase().includes(query.toLowerCase());
-      const matchesExpiry = expiry === "all" || (expiry === "soon" ? document.status.startsWith("Expires") : document.status === "Expired");
-      return matchesCategory && matchesQuery && matchesExpiry;
-    });
-  }, [category, documents, expiry, query]);
+  const setParam = (key, value, replace = false) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value && value !== "all" && value !== "All" && !(key === "sort" && value === "newest")) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace });
+  const withParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return `?${next}`;
+  };
+  const chooseLayout = (value) => {
+    setLayout(value);
+    localStorage.setItem(VIEW_KEY, value);
+  };
 
-  const categoryStats = useMemo(() => {
-    const stats = {};
-    categories.forEach(cat => {
-      if (cat === "All") {
-        stats[cat] = documents.length;
-      } else {
-        stats[cat] = documents.filter(doc => doc.category === cat).length;
-      }
-    });
-    return stats;
+  const counts = useMemo(() => {
+    const byCategory = Object.fromEntries(CATEGORIES.map((name) => [name, 0]));
+    for (const doc of documents) byCategory[doc.category] = (byCategory[doc.category] || 0) + 1;
+    return {
+      byCategory,
+      soon: documents.filter(isExpiringSoon).length,
+      expired: documents.filter((doc) => doc.status === "Expired").length,
+      files: documents.filter((doc) => doc.file).length,
+    };
   }, [documents]);
 
-  if (loading || error) return <LoadState error={error} />;
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const matches = (doc) =>
+      !needle ||
+      [doc.title, doc.category, ...doc.customFields.flatMap(({ name, value }) => [name, value])].some((value) => value.toLowerCase().includes(needle));
+    return sortDocuments(
+      documents.filter((doc) => (category === "All" || doc.category === category) && matchesExpiry(doc, expiry) && matches(doc)),
+      sort,
+    );
+  }, [category, documents, expiry, query, sort]);
+
+  const addLink = owner ? `/documents/add?owner=${encodeURIComponent(owner)}` : "/documents/add";
+  const filtersActive = category !== "All" || expiry !== "all" || query;
+  const clearFilters = () => setParams(owner ? { owner } : {});
+  const tabs = [["All", "All", documents.length], ...CATEGORIES.filter((name) => counts.byCategory[name] || name === category).map((name) => [name, name, counts.byCategory[name]])];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-950 dark:text-white">Document Wallet</h1>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">Your private records, organised by category.</p>
-        </div>
-        <Link 
-          to={addLink} 
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-5 py-3 font-semibold text-white transition shadow-lg"
-        >
-          <Plus size={18} /> Add Document
-        </Link>
-      </div>
+      <PageHeader
+        icon={FolderOpen}
+        title={vault ? `${vault.name}'s documents` : "Documents"}
+        description={vault ? `${vault.detail}. Your access: ${ROLE_LABELS[role]}. The owner can see what you open.` : "Your private records, encrypted and organised by category."}
+      >
+        <Link to="/mindmap" className={buttonClass("outline")}><Network size={18} /> Mindmap</Link>
+        {canAdd(role) && <Link to={addLink} className={buttonClass()}><Plus size={18} /> Add document</Link>}
+      </PageHeader>
 
-      {/* Search */}
-      <div className="flex items-center gap-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-3 shadow-sm">
-        <Search className="text-slate-400" size={19} />
-        <input 
-          value={query} 
-          onChange={(event) => setQuery(event.target.value)} 
-          className="w-full bg-transparent outline-none dark:text-white placeholder-slate-400" 
-          placeholder="Search by document title..." 
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Expiry" as="select" value={expiry} onChange={(event) => setParam("expiry", event.target.value === "all" ? "" : event.target.value)}>
-          <option value="all">All</option>
-          <option value="soon">Expiring within 60 days</option>
-          <option value="expired">Expired</option>
-        </Field>
-        {family?.joined.length > 0 && (
-          <Field label="Whose documents" as="select" value={owner || ""} onChange={(event) => setParam("owner", event.target.value)}>
-            <option value="">Mine</option>
-            {family.joined.map((link) => <option key={link.id} value={link.ownerId}>{link.owner?.name || "Family member"}</option>)}
-            {owner && !family.joined.some((link) => link.ownerId === owner) && <option value={owner}>Emergency access</option>}
-          </Field>
-        )}
-      </div>
-
-      {/* Category Filter with Colors */}
-      <div className="space-y-3">
-        <p className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Filter by Emotion & Category</p>
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
-          {categories.map((cat) => {
-            const isActive = category === cat;
-            const categoryInfo = categoryColors[cat];
-            const count = categoryStats[cat] || 0;
-
-            return (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`group relative overflow-hidden rounded-lg p-4 transition-all duration-300 ${
-                  isActive
-                    ? `bg-gradient-to-br ${categoryInfo.color} text-white shadow-lg scale-105`
-                    : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500"
-                }`}
-              >
-                <div className="text-center">
-                  <div className="text-2xl mb-1">{categoryInfo.icon}</div>
-                  <p className={`font-bold text-sm ${isActive ? "text-white" : "text-slate-900 dark:text-white"}`}>
-                    {cat}
-                  </p>
-                  <p className={`text-xs mt-1 ${isActive ? "text-white/80" : "text-slate-600 dark:text-slate-400"}`}>
-                    {count} {count === 1 ? "doc" : "docs"}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Results Info */}
-      <div className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900 p-4 border border-slate-200 dark:border-slate-700">
-        <p className="font-medium text-slate-700 dark:text-slate-300">
-          Showing <span className="font-bold text-slate-950 dark:text-white">{filtered.length}</span> document{filtered.length !== 1 ? "s" : ""}
-          {category !== "All" && ` in ${category}`}
-          {query && ` matching "${query}"`}
-        </p>
-        {filtered.length === 0 && (
-          <Link to={addLink} className="text-sm font-semibold text-blue-600 hover:underline">
-            Add one now →
-          </Link>
-        )}
-      </div>
-
-      {/* Documents Grid */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.length > 0 ? (
-          filtered.map((document) => (
-            <DocumentCard key={document.id} document={document} />
-          ))
-        ) : (
-          <div className="col-span-full rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-12 text-center">
-            <Zap size={48} className="mx-auto mb-4 text-slate-400" />
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">No documents found</h3>
-            <p className="text-slate-600 dark:text-slate-400 mb-6">{documents.length ? "Try adjusting your search or filters" : "Add your first document to get started"}</p>
-            <Link 
-              to={addLink}
-              className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition"
+      {vaults.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Whose documents">
+          <Users size={16} className="text-slate-400" aria-hidden="true" />
+          {[{ ownerId: "", name: "My documents" }, ...vaults].map((item) => (
+            <button
+              key={item.ownerId || "me"}
+              type="button"
+              aria-pressed={owner === item.ownerId}
+              onClick={() => setParams(item.ownerId ? { owner: item.ownerId } : {})}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset transition ${
+                owner === item.ownerId
+                  ? "bg-indigo-600 text-white ring-indigo-600"
+                  : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-800"
+              }`}
             >
-              Add Document
-            </Link>
+              {item.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {owner && !vault && !loading && !error && <Notice tone="info">You're viewing documents someone shared with you.</Notice>}
+
+      {loading || error ? (
+        error ? <LoadState error={error} onRetry={reload} /> : <LoadingGrid />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard title="Total" value={documents.length} icon={FileText} to={withParam("expiry", "")} />
+            <StatCard title="Expiring soon" value={counts.soon} hint="Within 60 days" icon={CalendarClock} tone="amber" to={withParam("expiry", "soon")} />
+            <StatCard title="Expired" value={counts.expired} icon={AlertTriangle} tone="red" to={withParam("expiry", "expired")} />
+            <StatCard title="With a file" value={counts.files} hint={`${documents.length - counts.files} without`} icon={FolderOpen} tone="emerald" />
           </div>
-        )}
+
+          <section className="space-y-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900" aria-label="Filters">
+            <div className="flex flex-col gap-3 md:flex-row">
+              <label className="relative min-w-0 flex-1">
+                <span className="sr-only">Search these documents</span>
+                <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setParam("q", event.target.value, true)}
+                  placeholder="Search by title, category or detail"
+                  className={`${inputClass} pl-10`}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3 sm:flex">
+                <select aria-label="Expiry" value={expiry} onChange={(event) => setParam("expiry", event.target.value)} className={`${inputClass} sm:w-auto`}>
+                  {EXPIRY_FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+                <select aria-label="Sort" value={sort} onChange={(event) => setParam("sort", event.target.value)} className={`${inputClass} sm:w-auto`}>
+                  {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex dark:bg-slate-800" role="group" aria-label="Layout">
+                <IconButton label="Grid view" tone={layout === "grid" ? "outline" : "ghost"} aria-pressed={layout === "grid"} onClick={() => chooseLayout("grid")}><LayoutGrid size={17} /></IconButton>
+                <IconButton label="List view" tone={layout === "list" ? "outline" : "ghost"} aria-pressed={layout === "list"} onClick={() => chooseLayout("list")}><List size={17} /></IconButton>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Tabs tabs={tabs} value={category} onChange={(value) => setParam("category", value)} />
+              {filtersActive && (
+                <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300">
+                  <X size={15} /> Clear filters
+                </button>
+              )}
+            </div>
+          </section>
+
+          {documents.length === 0 ? (
+            <EmptyState
+              icon={FolderOpen}
+              title={owner ? "No documents here yet" : "Your vault is empty"}
+              description={owner ? "This person hasn't added any documents yet." : "Add your first document. You can attach a scan or photo, and everything is encrypted before it's saved."}
+              action={canAdd(role) && <Link to={addLink} className={buttonClass()}><Plus size={18} /> Add document</Link>}
+            />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon={SearchX}
+              title="No matching documents"
+              description="Try a different search or clear the filters."
+              action={<button type="button" onClick={clearFilters} className={buttonClass("outline")}>Clear filters</button>}
+            />
+          ) : (
+            <>
+              <p className="text-sm text-slate-500 dark:text-slate-400" aria-live="polite">
+                Showing <b className="text-slate-900 dark:text-white">{filtered.length}</b> of {documents.length} document{documents.length === 1 ? "" : "s"}
+                {category !== "All" && <> in <Badge tone="indigo">{category}</Badge></>}
+              </p>
+              <div className={layout === "list" ? "space-y-3" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
+                {filtered.map((document) => <DocumentCard key={document.id} document={document} layout={layout} />)}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function LoadingGrid() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading documents">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-28 rounded-2xl" />)}
+      </div>
+      <Skeleton className="h-28 rounded-2xl" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((index) => <Skeleton key={index} className="h-52 rounded-2xl" />)}
       </div>
     </div>
   );
