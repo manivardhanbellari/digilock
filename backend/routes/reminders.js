@@ -13,6 +13,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 const status = (days) => (days < 0 ? "Overdue" : days <= 7 ? "Urgent" : "Upcoming");
+const toPublicReminder = (r) => ({ id: r._id, title: r.title, group: r.group, date: r.date, status: r.done ? "Completed" : status(daysUntil(r.date)), automatic: false });
 
 async function listReminders(userId) {
   const [docs, own] = await Promise.all([
@@ -25,7 +26,7 @@ async function listReminders(userId) {
     .map(({ doc, days }) => ({
       id: `expiry-${doc._id}`, documentId: doc._id, title: expiryMessage(doc.title, days), group: "Expiry", date: doc.expiryDate, status: status(days), automatic: true,
     }));
-  const custom = own.map((r) => ({ id: r._id, title: r.title, group: r.group, date: r.date, status: r.done ? "Completed" : status(daysUntil(r.date)), automatic: false }));
+  const custom = own.map(toPublicReminder);
   return [...expiries, ...custom].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -41,12 +42,26 @@ router.post("/reminders", handle(async (req, res) => {
   res.status(201).json({ id: reminder._id });
 }));
 
+// Marks a custom reminder done/undone and/or edits its title, group or date.
+// Automatic expiry reminders follow their document and can't be edited here.
 router.patch("/reminders/:id", handle(async (req, res) => {
+  if (req.params.id.startsWith("expiry-")) fail(400, "Automatic reminders follow the document's expiry date. Edit the document instead.");
   const reminder = await findOr404(Reminder, req.params.id, { userId: req.userId }, "Reminder");
-  if (typeof req.body.done !== "boolean") fail(400, "Invalid request");
-  reminder.done = req.body.done;
+  const { done, title, group, date } = req.body ?? {};
+  if (done === undefined && title === undefined && group === undefined && date === undefined) fail(400, "Invalid request");
+  if (done !== undefined) {
+    if (typeof done !== "boolean") fail(400, "Invalid request");
+    reminder.done = done;
+  }
+  if (title !== undefined) reminder.title = text(title, "Title", { max: 150 });
+  if (group !== undefined) reminder.group = oneOf(group, GROUPS, "category");
+  if (date !== undefined) {
+    const next = calendarDate(date, "Date");
+    if (next !== reminder.date) reminder.emailed = false; // a moved reminder is emailed again when it falls due
+    reminder.date = next;
+  }
   await reminder.save();
-  res.status(204).end();
+  res.json({ reminder: toPublicReminder(reminder) });
 }));
 
 router.delete("/reminders/:id", handle(async (req, res) => {

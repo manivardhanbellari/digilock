@@ -1,4 +1,4 @@
-import { AlertTriangle, BellRing, CalendarCheck, CheckCircle2, Clock, ExternalLink, Mail, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarCheck, CheckCircle2, Clock, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import LoadState from "../components/LoadState";
@@ -33,6 +33,7 @@ export default function Reminders() {
   const [filter, setFilter] = useState("all");
   const [source, setSource] = useState("all");
   const [busyId, setBusyId] = useState(null);
+  const [editing, setEditing] = useState(null);
   const adding = params.has("title") || params.get("new") === "1";
 
   const reminders = useMemo(() => data?.reminders || [], [data]);
@@ -115,6 +116,9 @@ export default function Reminders() {
                             <Button size="sm" tone={reminder.status === "Completed" ? "outline" : "soft"} loading={busyId === reminder.id} disabled={Boolean(busyId)} onClick={() => toggleDone(reminder)}>
                               {reminder.status === "Completed" ? <><RotateCcw size={14} /> Undo</> : <><CheckCircle2 size={14} /> Mark done</>}
                             </Button>
+                            <IconButton label={`Edit ${reminder.title}`} disabled={Boolean(busyId)} onClick={() => setEditing(reminder)} className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300">
+                              <Pencil size={16} />
+                            </IconButton>
                             <IconButton label={`Delete ${reminder.title}`} disabled={Boolean(busyId)} onClick={() => remove(reminder)} className="text-slate-400 hover:text-red-600 dark:hover:text-red-400">
                               <Trash2 size={16} />
                             </IconButton>
@@ -141,30 +145,38 @@ export default function Reminders() {
         </>
       )}
 
-      {adding && <AddReminder initialTitle={params.get("title") || ""} onClose={closeAdd} onAdded={() => { closeAdd(); reload(); }} />}
+      {adding && <ReminderForm initialTitle={params.get("title") || ""} onClose={closeAdd} onSaved={() => { closeAdd(); reload(); }} />}
+      {editing && <ReminderForm reminder={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }
 
-function AddReminder({ initialTitle, onClose, onAdded }) {
+/** Adds a reminder, or edits `reminder` (a custom one) when given. */
+function ReminderForm({ reminder, initialTitle = "", onClose, onSaved }) {
   const { busy, error, run } = useAction();
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(reminder?.date || "");
   const submit = (event) => {
     event.preventDefault();
     const { title, group } = Object.fromEntries(new FormData(event.currentTarget));
+    const body = { title: title.trim(), group, date };
     run(async () => {
-      await api.post("/reminders", { title: title.trim(), group, date });
-      toast("Reminder added");
-      onAdded();
+      if (reminder) await api.patch(`/reminders/${encodeURIComponent(reminder.id)}`, body);
+      else await api.post("/reminders", body);
+      toast(reminder ? "Reminder updated" : "Reminder added");
+      onSaved();
     });
   };
   const quick = [["Tomorrow", 1], ["In a week", 7], ["In a month", 30], ["In 3 months", 90]];
 
   return (
-    <Modal title="New reminder" description="We'll show it here with a countdown until you mark it done." onClose={onClose}>
+    <Modal
+      title={reminder ? "Edit reminder" : "New reminder"}
+      description={reminder ? "Fix the wording, change the type or move the date." : "We'll show it here with a countdown until you mark it done."}
+      onClose={onClose}
+    >
       <form onSubmit={submit} className="space-y-4">
-        <Field label="What should we remind you about?" name="title" required maxLength={150} defaultValue={initialTitle} placeholder="For example: Renew car insurance" autoFocus />
-        <Field label="Type" name="group" as="select" defaultValue={/renew/i.test(initialTitle) ? "Renewal" : GROUPS[0]}>
+        <Field label="What should we remind you about?" name="title" required maxLength={150} defaultValue={reminder?.title ?? initialTitle} placeholder="For example: Renew car insurance" autoFocus />
+        <Field label="Type" name="group" as="select" defaultValue={reminder?.group ?? (/renew/i.test(initialTitle) ? "Renewal" : GROUPS[0])}>
           {GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}
         </Field>
         <div>
@@ -183,7 +195,7 @@ function AddReminder({ initialTitle, onClose, onAdded }) {
         <Notice>{error}</Notice>
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <Button tone="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={busy}>Add reminder</Button>
+          <Button type="submit" loading={busy}>{reminder ? "Save changes" : "Add reminder"}</Button>
         </div>
       </form>
     </Modal>

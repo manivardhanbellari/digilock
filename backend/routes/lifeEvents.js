@@ -19,21 +19,37 @@ router.get("/life-events", handle(async (req, res) => {
   res.json({ events: events.map(toPublicLifeEvent) });
 }));
 
-router.post("/life-events", handle(async (req, res) => {
+router.get("/life-events/:id", handle(async (req, res) => {
+  const event = await findOr404(LifeEvent, req.params.id, { userId: req.userId }, "Life event");
+  res.json({ event: toPublicLifeEvent(event) });
+}));
+
+// Validates the fields shared by creating and editing an event
+async function eventFields(req) {
   const date = text(req.body.date, "Date");
   const documentIds = req.body.documentIds ?? [];
   if (!Array.isArray(documentIds) || documentIds.length > 20 || !documentIds.every(isId)) fail(400, "Please choose valid documents");
   const owned = await Document.find({ _id: { $in: documentIds }, userId: req.userId }).select("_id");
   if (owned.length !== new Set(documentIds).size) fail(400, "Please choose valid documents");
-  const event = await LifeEvent.create({
-    userId: req.userId,
+  return {
     date: /^(19|20)\d{2}$/.test(date) ? date : calendarDate(date, "Date"),
     category: oneOf(req.body.category, CATEGORIES, "category"),
     importance: oneOf(req.body.importance, IMPORTANCE, "importance"),
     secret: encryptJson({ title: text(req.body.title, "Title", { max: 150 }), description: text(req.body.description, "Description", { max: 2000, optional: true }) }),
     documentIds: owned.map((doc) => doc._id),
-  });
+  };
+}
+
+router.post("/life-events", handle(async (req, res) => {
+  const event = await LifeEvent.create({ userId: req.userId, ...(await eventFields(req)) });
   res.status(201).json({ event: toPublicLifeEvent(event) });
+}));
+
+router.put("/life-events/:id", handle(async (req, res) => {
+  const event = await findOr404(LifeEvent, req.params.id, { userId: req.userId }, "Life event");
+  event.set(await eventFields(req));
+  await event.save();
+  res.json({ event: toPublicLifeEvent(event) });
 }));
 
 router.delete("/life-events/:id", handle(async (req, res) => {

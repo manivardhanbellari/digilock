@@ -1,24 +1,49 @@
 import { ArrowLeft, Check, FileText, Milestone, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import LoadState from "../components/LoadState";
 import { IMPORTANCE, LIFE_CATEGORIES } from "../components/life/categories";
 import { Button, buttonClass, Card, Field, formData, inputClass, Notice, PageHeader, Skeleton, Tabs } from "../components/ui";
 import { useAction } from "../hooks/useAction";
 import { useDocuments } from "../hooks/useDocuments";
+import { useLoad } from "../hooks/useLoad";
 import { toast } from "../lib/dialogs";
 import { api } from "../services/api";
 
 const MAX_DOCUMENTS = 20;
 const thisYear = new Date().getFullYear();
+const isYear = (date) => /^\d{4}$/.test(date);
 
+const BackLink = () => (
+  <Link to="/life-events" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300">
+    <ArrowLeft size={16} /> Back to roadmap
+  </Link>
+);
+
+/** /life-events/add, and /life-events/:id/edit with the saved event filled in. */
 export default function AddLifeEvent() {
+  const { id } = useParams();
+  const { data, error, reload } = useLoad(id ? `/life-events/${encodeURIComponent(id)}` : null);
+  if (!id) return <LifeEventForm />;
+  if (!data) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6">
+        <BackLink />
+        <LoadState error={error} onRetry={reload} rows={3} />
+      </div>
+    );
+  }
+  return <LifeEventForm key={id} event={data.event} />;
+}
+
+function LifeEventForm({ event }) {
   const navigate = useNavigate();
   const { documents, loading, error: loadError } = useDocuments();
   const { busy, error, run } = useAction();
-  const [precision, setPrecision] = useState("date");
-  const [category, setCategory] = useState("identity");
-  const [importance, setImportance] = useState("important");
-  const [documentIds, setDocumentIds] = useState([]);
+  const [precision, setPrecision] = useState(event && isYear(event.date) ? "year" : "date");
+  const [category, setCategory] = useState(event?.category || "identity");
+  const [importance, setImportance] = useState(event?.importance || "important");
+  const [documentIds, setDocumentIds] = useState(event?.documentIds || []);
   const [query, setQuery] = useState("");
 
   const shown = useMemo(() => {
@@ -29,38 +54,46 @@ export default function AddLifeEvent() {
   const toggle = (id) =>
     setDocumentIds((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : ids.length >= MAX_DOCUMENTS ? ids : [...ids, id]));
 
-  const submit = (event) => {
-    const { title, description, date } = formData(event);
+  // Documents deleted since the event was saved can't be linked again
+  const linkable = loading || loadError ? documentIds : documentIds.filter((docId) => documents.some((doc) => doc.id === docId));
+  const submit = (formEvent) => {
+    const { title, description, date } = formData(formEvent);
+    const body = { title: title.trim(), description: description.trim(), date, category, importance, documentIds: linkable };
     run(async () => {
-      await api.post("/life-events", { title: title.trim(), description: description.trim(), date, category, importance, documentIds });
-      toast("Life event added to your roadmap");
+      if (event) await api.put(`/life-events/${encodeURIComponent(event.id)}`, body);
+      else await api.post("/life-events", body);
+      toast(event ? "Life event updated" : "Life event added to your roadmap");
       navigate("/life-events");
     });
   };
+  // The saved date fills whichever input is shown; switching to "Year only" keeps its year
+  const savedDate = (kind) => (kind === "year" ? event?.date.slice(0, 4) : event && !isYear(event.date) ? event.date : undefined);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <Link to="/life-events" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300">
-        <ArrowLeft size={16} /> Back to roadmap
-      </Link>
-      <PageHeader icon={Milestone} title="Add a life event" description="Capture a moment and connect it with the documents that prove it." />
+      <BackLink />
+      <PageHeader
+        icon={Milestone}
+        title={event ? "Edit life event" : "Add a life event"}
+        description={event ? "Fix the details, move the date or change the linked documents." : "Capture a moment and connect it with the documents that prove it."}
+      />
 
       <form onSubmit={submit} className="space-y-6">
         <Card title="What happened?">
           <div className="grid gap-5 md:grid-cols-2">
-            <Field label="Title" name="title" required maxLength={150} placeholder="For example: Graduated from college" className="md:col-span-2" />
+            <Field label="Title" name="title" required maxLength={150} defaultValue={event?.title} placeholder="For example: Graduated from college" className="md:col-span-2" />
             <div className="md:col-span-2">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">When<span className="ml-0.5 text-red-500" aria-hidden="true">*</span></span>
                 <Tabs value={precision} onChange={setPrecision} tabs={[["date", "Exact date"], ["year", "Year only"]]} />
               </div>
               {precision === "date" ? (
-                <input key="date" name="date" type="date" required min="1900-01-01" max="2099-12-31" aria-label="Date" className={inputClass} />
+                <input key="date" name="date" type="date" required min="1900-01-01" max="2099-12-31" defaultValue={savedDate("date")} aria-label="Date" className={inputClass} />
               ) : (
-                <input key="year" name="date" type="number" required min={1900} max={2099} step={1} defaultValue={thisYear} aria-label="Year" className={inputClass} />
+                <input key="year" name="date" type="number" required min={1900} max={2099} step={1} defaultValue={savedDate("year") ?? thisYear} aria-label="Year" className={inputClass} />
               )}
             </div>
-            <Field label="Description" name="description" as="textarea" rows={4} maxLength={2000} placeholder="Optional: what made this moment matter?" className="md:col-span-2" />
+            <Field label="Description" name="description" as="textarea" rows={4} maxLength={2000} defaultValue={event?.description} placeholder="Optional: what made this moment matter?" className="md:col-span-2" />
           </div>
         </Card>
 
@@ -91,13 +124,13 @@ export default function AddLifeEvent() {
           </fieldset>
         </Card>
 
-        <Card title="Related documents" description={`Optional. Link up to ${MAX_DOCUMENTS} documents from your vault.`} action={documentIds.length > 0 && <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">{documentIds.length} selected</span>}>
+        <Card title="Related documents" description={`Optional. Link up to ${MAX_DOCUMENTS} documents from your vault.`} action={linkable.length > 0 && <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">{linkable.length} selected</span>}>
           {loading ? (
             <div className="grid gap-2 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}</div>
           ) : loadError ? (
             <Notice>{`Your documents could not be loaded, so none can be linked right now. ${loadError}`}</Notice>
           ) : documents.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">You have no documents yet. <Link to="/documents/add" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Upload one</Link> and link it later by adding another event.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">You have no documents yet. <Link to="/documents/add" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Upload one</Link> and link it later by editing this event.</p>
           ) : (
             <>
               {documents.length > 6 && (
@@ -129,7 +162,7 @@ export default function AddLifeEvent() {
         <Notice>{error}</Notice>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link to="/life-events" className={buttonClass("outline")}>Cancel</Link>
-          <Button type="submit" loading={busy}>Save life event</Button>
+          <Button type="submit" loading={busy}>{event ? "Save changes" : "Save life event"}</Button>
         </div>
       </form>
     </div>

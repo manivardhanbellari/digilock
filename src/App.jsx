@@ -79,6 +79,7 @@ export default function App() {
                   <Route path="/history" element={<AccessHistory />} />
                   <Route path="/life-events" element={<LifeEvents />} />
                   <Route path="/life-events/add" element={<AddLifeEvent />} />
+                  <Route path="/life-events/:id/edit" element={<AddLifeEvent />} />
                   <Route path="/family" element={<FamilyGroup />} />
                   <Route path="/reminders" element={<Reminders />} />
                   <Route path="/life-graph" element={<LifeGraph />} />

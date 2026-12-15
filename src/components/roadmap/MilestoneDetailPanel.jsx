@@ -1,6 +1,6 @@
-import { Calendar, FileText, Tag, Trash2, X } from "lucide-react";
+import { Calendar, FileText, Pencil, Tag, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Badge, Button, IconButton } from "../ui";
+import { Badge, Button, buttonClass, IconButton } from "../ui";
 import { formatLifeDate, importanceLabel, lifeCategory } from "../life/categories";
 
 export default function MilestoneDetailPanel({ milestone, onClose, onRemove, removing }) {
@@ -62,8 +62,9 @@ export default function MilestoneDetailPanel({ milestone, onClose, onRemove, rem
       </div>
 
       {isEvent && (
-        <div className="border-t border-slate-100 p-4 dark:border-slate-800">
-          <Button tone="danger" className="w-full" loading={removing} onClick={() => onRemove(milestone)}><Trash2 size={16} /> Delete life event</Button>
+        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
+          <Link to={`/life-events/${milestone.id}/edit`} className={buttonClass("outline")}><Pencil size={16} /> Edit</Link>
+          <Button tone="danger" loading={removing} onClick={() => onRemove(milestone)}><Trash2 size={16} /> Delete</Button>
         </div>
       )}
     </aside>

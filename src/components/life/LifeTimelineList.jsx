@@ -1,7 +1,10 @@
-import { FileText, Sparkles, Trash2 } from "lucide-react";
+import { FileText, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge, IconButton } from "../ui";
 import { formatLifeDate, importanceLabel, lifeCategory } from "./categories";
+
+// Looks like the ghost IconButton next to it
+const iconLinkClass = "grid place-items-center rounded-full text-slate-400 outline-none transition hover:bg-slate-100 hover:text-indigo-600 focus-visible:ring-4 focus-visible:ring-slate-400/40 dark:hover:bg-slate-800 dark:hover:text-indigo-300";
 
 // Vertical timeline grouped by year, newest first
 export default function LifeTimelineList({ milestones, onRemove, removingId }) {
@@ -58,9 +61,14 @@ export default function LifeTimelineList({ milestones, onRemove, removingId }) {
                         )}
                       </div>
                       {isEvent && (
-                        <IconButton label={`Delete ${item.title}`} tone="ghost" disabled={removingId === item.id} onClick={() => onRemove(item)} className="text-slate-400 hover:text-red-600 dark:hover:text-red-400">
-                          <Trash2 size={16} />
-                        </IconButton>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Link to={`/life-events/${item.id}/edit`} aria-label={`Edit ${item.title}`} title={`Edit ${item.title}`} className={`h-9 w-9 shrink-0 ${iconLinkClass}`}>
+                            <Pencil size={16} />
+                          </Link>
+                          <IconButton label={`Delete ${item.title}`} tone="ghost" disabled={removingId === item.id} onClick={() => onRemove(item)} className="text-slate-400 hover:text-red-600 dark:hover:text-red-400">
+                            <Trash2 size={16} />
+                          </IconButton>
+                        </div>
                       )}
                     </div>
                   </article>
