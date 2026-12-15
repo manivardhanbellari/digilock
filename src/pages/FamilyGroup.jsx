@@ -1,83 +1,86 @@
-import { Plus, Settings2, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import { familyMembers } from "../data/mockData";
+import { Link } from "react-router-dom";
+import LoadState from "../components/LoadState";
+import { Button, buttonClass, Card, Empty, Field, formData, Modal, Notice, PageHeader } from "../components/ui";
+import { useAction } from "../hooks/useAction";
+import { useLoad } from "../hooks/useLoad";
+import { api } from "../services/api";
+
+const roles = [["view", "View documents"], ["add", "View and add"], ["manage", "View, add, edit, share and delete"]];
+const RoleOptions = () => roles.map(([value, label]) => <option key={value} value={value}>{label}</option>);
+const person = (owner) => (owner ? `${owner.name} (${owner.email})` : "A deleted account");
 
 export default function FamilyGroup() {
-  const [members, setMembers] = useState(familyMembers);
-  const [modal, setModal] = useState(null);
+  const { data, loading, error: loadError, reload } = useLoad("/family");
+  const { busy, error, run } = useAction();
+  const [adding, setAdding] = useState(false);
+  if (loading || loadError) return <LoadState error={loadError} />;
 
-  function addMember(event) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setMembers((items) => [
-      ...items,
-      { id: Date.now(), name: data.get("name"), relation: data.get("relation"), permissions: ["Can View"] },
-    ]);
-    setModal(null);
-  }
+  const act = (call) => run(async () => {
+    await call();
+    reload();
+  });
+  const add = (event) => {
+    const values = formData(event);
+    act(async () => {
+      await api.post("/family", values);
+      setAdding(false);
+    });
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-950 dark:text-white">Family group</h1>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">Manage family documents with clear permission boundaries.</p>
-        </div>
-        <button onClick={() => setModal("add")} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-semibold text-white" type="button">
-          <Plus size={18} /> Add family member
-        </button>
-      </div>
+      <PageHeader title="Family group" description="Let family see or manage your documents. They accept the invitation from their own account.">
+        <Button onClick={() => setAdding(true)}><Plus size={18} /> Add family member</Button>
+      </PageHeader>
+      {!adding && <Notice>{error}</Notice>}
 
-      <div className="grid gap-4 lg:grid-cols-4">
-        {members.map((member) => (
-          <div key={member.id} className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 text-lg font-bold text-white">
-              {member.relation[0]}
-            </div>
-            <h2 className="mt-4 text-xl font-bold text-slate-950 dark:text-white">{member.name}</h2>
-            <p className="text-slate-500 dark:text-slate-400">{member.relation}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {["Can View", "Can Edit", "Can Share"].map((permission) => (
-                <span key={permission} className={`rounded-full px-3 py-1 text-xs font-semibold ${member.permissions.includes(permission) ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200" : "bg-slate-100 text-slate-400 dark:bg-slate-800"}`}>
-                  {permission}
-                </span>
-              ))}
-            </div>
-            <button onClick={() => setModal("permission")} className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200" type="button">
-              <Settings2 size={17} /> Edit permissions
-            </button>
-          </div>
-        ))}
-      </div>
+      {data.invitations.map((invite) => (
+        <Card key={invite.id} title="Invitation">
+          <p>{person(invite.owner)} invited you to their family group.</p>
+          <div className="mt-4 flex gap-2"><Button disabled={busy} onClick={() => act(() => api.post(`/family/${invite.id}/accept`))}>Accept</Button><Button tone="soft" disabled={busy} onClick={() => act(() => api.delete(`/family/${invite.id}`))}>Decline</Button></div>
+        </Card>
+      ))}
 
-      <section className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-xl font-bold text-slate-950 dark:text-white">Child document section</h2>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {["Birth Certificate", "Vaccination Record", "School Admission Document"].map((item) => (
-            <div key={item} className="rounded-2xl bg-blue-50 p-5 font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">{item}</div>
-          ))}
-        </div>
-      </section>
-
-      {modal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900">
-            <button onClick={() => setModal(null)} className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" type="button" aria-label="Close modal"><X size={18} /></button>
-            {modal === "add" ? (
-              <form onSubmit={addMember}>
-                <h2 className="text-xl font-bold text-slate-950 dark:text-white">Add family member</h2>
-                <input name="name" required className="mt-5 w-full rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Name" />
-                <input name="relation" required className="mt-3 w-full rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Relation" />
-                <button className="mt-5 rounded-2xl bg-indigo-600 px-5 py-3 font-semibold text-white" type="submit">Add member</button>
-              </form>
-            ) : (
-              <div>
-                <h2 className="text-xl font-bold text-slate-950 dark:text-white">Permission editor</h2>
-                <p className="mt-3 text-slate-600 dark:text-slate-300">Toggle Can View, Can Edit, and Can Share permissions in a real implementation. This visual editor is mocked for the demo.</p>
+      <Card title="People who can see your documents">
+        {data.members.length === 0 ? <Empty>You haven't added anyone yet</Empty> : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.members.map((member) => (
+              <div key={member.id} className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                <div><p className="font-bold">{member.name} ({member.relation})</p><p className="break-all text-sm text-slate-500 dark:text-slate-400">{member.email}. {member.status}</p></div>
+                <Field label="Permission" as="select" value={member.role} disabled={busy} onChange={(e) => { const role = e.target.value; act(() => api.patch(`/family/${member.id}`, { role })); }}><RoleOptions /></Field>
+                <Button tone="danger" disabled={busy} onClick={() => window.confirm(`Remove ${member.name}? They lose access immediately.`) && act(() => api.delete(`/family/${member.id}`))}>Remove</Button>
               </div>
-            )}
+            ))}
           </div>
-        </div>
+        )}
+      </Card>
+
+      {data.joined.length > 0 && (
+        <Card title="Family documents you can open">
+          <ul className="space-y-3">
+            {data.joined.map((link) => (
+              <li key={link.id} className="flex flex-wrap items-center justify-between gap-3">
+                <span>{person(link.owner)}</span>
+                <span className="flex gap-2"><Link className={buttonClass("soft")} to={`/documents?owner=${link.ownerId}`}>Open documents</Link><Button tone="danger" disabled={busy} onClick={() => window.confirm("Leave this family group?") && act(() => api.delete(`/family/${link.id}`))}>Leave</Button></span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {adding && (
+        <Modal title="Add family member" onClose={() => setAdding(false)}>
+          <form onSubmit={add} className="space-y-4">
+            <Field label="Name" name="name" required maxLength={100} />
+            <Field label="Email" name="email" type="email" required />
+            <Field label="Relation" name="relation" required maxLength={50} />
+            <Field label="Permission" name="role" as="select"><RoleOptions /></Field>
+            <Notice>{error}</Notice>
+            <Button type="submit" disabled={busy}>Send invitation</Button>
+          </form>
+        </Modal>
       )}
     </div>
   );

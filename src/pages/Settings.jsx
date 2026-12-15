@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Lock, LogOut, Moon, Palette, Sun, Users } from "lucide-react";
+import { LogOut, Moon, Palette, Sun, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import SecuritySettings from "../components/SecuritySettings";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -10,33 +10,15 @@ export default function Settings() {
   const { language, languages, setLanguage, t } = useLanguage();
   const { theme, setTheme, elderMode, setElderMode } = usePreferences();
   const navigate = useNavigate();
-  const [settings, setSettings] = useState({
-    colorMode: "emotional",
-    interfaceMode: "Manual Mode",
-    aiConsent: true,
-    autoExpire: true,
-    alerts: true,
-  });
+  const interfaceMode = elderMode ? "Elder/Simple Mode" : "Manual Mode";
 
-  const interfaceMode = elderMode ? "Elder/Simple Mode" : settings.interfaceMode;
-
-  function selectInterfaceMode(value) {
-    const isElder = value === "Elder/Simple Mode";
-    setElderMode(isElder);
-    if (!isElder) updateSetting("interfaceMode", value);
-  }
-
-  function updateSetting(key, value) {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function toggleSetting(key) {
-    setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
-
-  function handleLogout() {
-    logout();
-    navigate("/login");
+  async function handleLogout() {
+    try {
+      await logout();
+      navigate("/login");
+    } catch (error) {
+      window.alert(`You are still logged in. ${error.message}`);
+    }
   }
 
   return (
@@ -95,31 +77,10 @@ export default function Settings() {
             </div>
           </SettingGroup>
 
-          <SettingGroup title={t("colorPsychologyMode")} description={t("colorPsychologyDescription")}>
-            <div className="space-y-3">
-              <RadioOption
-                name="colorMode"
-                checked={settings.colorMode === "emotional"}
-                onChange={() => updateSetting("colorMode", "emotional")}
-                title={t("enhancedRecommended")}
-                description={t("enhancedDescription")}
-                active
-              />
-              <RadioOption
-                name="colorMode"
-                checked={settings.colorMode === "standard"}
-                onChange={() => updateSetting("colorMode", "standard")}
-                title={t("standard")}
-                description={t("standardDescription")}
-              />
-            </div>
-          </SettingGroup>
-
           <SettingGroup title={t("interfaceMode")} description={t("interfaceModeDescription")}>
             <div className="space-y-3">
               {[
                 { label: t("manualMode"), value: "Manual Mode", desc: t("manualDescription") },
-                { label: t("voiceMode"), value: "Voice-Assisted Mode", desc: t("voiceDescription") },
                 { label: t("elderMode"), value: "Elder/Simple Mode", desc: t("elderDescription") },
               ].map((mode) => (
                 <label
@@ -134,7 +95,7 @@ export default function Settings() {
                     type="radio"
                     name="interfaceMode"
                     checked={interfaceMode === mode.value}
-                    onChange={() => selectInterfaceMode(mode.value)}
+                    onChange={() => setElderMode(mode.value === "Elder/Simple Mode")}
                     className="h-4 w-4"
                   />
                   <div>
@@ -148,28 +109,7 @@ export default function Settings() {
         </div>
       </SectionHeader>
 
-      <SectionHeader icon={Lock} title={t("privacySecurity")} tone="emerald">
-        <div className="space-y-4 p-6">
-          <Toggle
-            label={t("requireAiConsent")}
-            checked={settings.aiConsent}
-            onChange={() => toggleSetting("aiConsent")}
-            description={t("requireAiConsentDescription")}
-          />
-          <Toggle
-            label={t("autoExpireLinks")}
-            checked={settings.autoExpire}
-            onChange={() => toggleSetting("autoExpire")}
-            description={t("autoExpireLinksDescription")}
-          />
-          <Toggle
-            label={t("showAccessAlerts")}
-            checked={settings.alerts}
-            onChange={() => toggleSetting("alerts")}
-            description={t("showAccessAlertsDescription")}
-          />
-        </div>
-      </SectionHeader>
+      <SecuritySettings />
 
       <SectionHeader icon={Users} title={t("sessionAccount")} tone="red">
         <div className="space-y-4 p-6">
@@ -177,26 +117,6 @@ export default function Settings() {
             <p className="text-sm text-slate-600 dark:text-slate-400">{t("loggedInAs")}:</p>
             <p className="mt-1 font-medium text-slate-900 dark:text-white">{user?.name || "User"}</p>
             <p className="text-sm text-slate-500 dark:text-slate-400">{user?.email || "No email found"}</p>
-          </div>
-
-          <div className="grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/30 sm:grid-cols-2">
-            <div>
-              <p className="font-semibold text-emerald-950 dark:text-emerald-100">{t("databaseStatus")}</p>
-              <p className="mt-1 text-emerald-800 dark:text-emerald-200">{t("databaseStatusDescription")}</p>
-            </div>
-            <div className="space-y-1 text-emerald-900 dark:text-emerald-100">
-              <p>
-                <span className="font-medium">{t("collection")}:</span> users
-              </p>
-              <p>
-                <span className="font-medium">{t("savedFields")}:</span> name, email, password hash
-              </p>
-              {user?.id && (
-                <p>
-                  <span className="font-medium">{t("userId")}:</span> {user.id}
-                </p>
-              )}
-            </div>
           </div>
 
           <button
@@ -275,39 +195,5 @@ function SettingGroup({ title, description, children }) {
       </label>
       {children}
     </div>
-  );
-}
-
-function RadioOption({ name, checked, onChange, title, description, active = false }) {
-  return (
-    <label
-      className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 ${
-        active
-          ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30"
-          : "border-slate-200 bg-white hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600"
-      }`}
-    >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="h-4 w-4" />
-      <div>
-        <p className={`font-medium ${active ? "text-blue-900 dark:text-blue-100" : "text-slate-900 dark:text-white"}`}>{title}</p>
-        <p className={`text-sm ${active ? "text-blue-800 dark:text-blue-200" : "text-slate-600 dark:text-slate-400"}`}>{description}</p>
-      </div>
-    </label>
-  );
-}
-
-function Toggle({ label, checked, onChange, description }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-slate-50 p-4 transition hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700">
-      <div className="flex-1">
-        <p className="font-medium text-slate-900 dark:text-white">{label}</p>
-        {description && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{description}</p>}
-      </div>
-      <div className="relative">
-        <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
-        <div className={`h-7 w-12 rounded-full transition ${checked ? "bg-blue-600" : "bg-slate-300 dark:bg-slate-600"}`} />
-        <div className="absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-all peer-checked:translate-x-5" />
-      </div>
-    </label>
   );
 }

@@ -42,20 +42,18 @@ export default function DocumentCard({ document }) {
           </div>
           <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3">
             <p className="text-slate-500 dark:text-slate-400 text-xs">Expiry</p>
-            <p className="font-medium text-slate-900 dark:text-white mt-1">{document.expiryDate}</p>
+            <p className="font-medium text-slate-900 dark:text-white mt-1">{document.expiry}</p>
           </div>
         </div>
 
         {/* Status Badge */}
         <div className="flex items-center justify-between">
           <ColorBadge 
-            status={
-              document.status === "Verified" ? "verified" :
-              document.status && document.status.includes("Expir") ? "expiring" :
-              "pending"
-            }
+            status={document.status.startsWith("Expire") ? "expiring" : "verified"}
             size="sm"
-          />
+          >
+            {document.status}
+          </ColorBadge>
           {document.sensitivity && (
             <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
               document.sensitivity === "High" 
@@ -87,12 +85,12 @@ export default function DocumentCard({ document }) {
           >
             <Brain size={15} /> Map
           </Link>
-          <button 
-            type="button" 
+          <Link
+            to={`/documents/${document.id}/edit`}
             className="inline-flex items-center justify-center gap-1 rounded-lg bg-amber-50 dark:bg-amber-950 px-3 py-2 font-medium text-amber-700 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900 transition"
           >
-            <PenLine size={15} /> Correct
-          </button>
+            <PenLine size={15} /> Edit
+          </Link>
         </div>
       </div>
     </div>

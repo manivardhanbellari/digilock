@@ -1,11 +1,14 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
-import { LifeMilestonesProvider } from "./context/LifeMilestonesContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
-import AddDocument from "./pages/AddDocument";
+import DocumentForm, { EditDocument } from "./pages/DocumentForm";
+import Checklists from "./pages/Checklists";
+import Emergency from "./pages/Emergency";
+import { ForgotPassword, ResetPassword, VerifyEmail } from "./pages/EmailLinks";
+import { EmergencyCard, OfflineDocuments, SharedDocument } from "./pages/PublicPages";
 import AddLifeEvent from "./pages/AddLifeEvent";
 import AccessHistory from "./pages/AccessHistory";
 import ConsentRequests from "./pages/ConsentRequests";
@@ -29,12 +32,17 @@ export default function App() {
     <PreferencesProvider>
       <AuthProvider>
         <LanguageProvider>
-          <LifeMilestonesProvider>
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/s" element={<SharedDocument />} />
+                <Route path="/card" element={<EmergencyCard />} />
+                <Route path="/offline" element={<OfflineDocuments />} />
                 <Route
                   element={
                     <ProtectedRoute>
@@ -44,8 +52,11 @@ export default function App() {
                 >
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/documents" element={<Documents />} />
-                  <Route path="/documents/add" element={<AddDocument />} />
+                  <Route path="/documents/add" element={<DocumentForm />} />
                   <Route path="/documents/:id" element={<DocumentDetails />} />
+                  <Route path="/documents/:id/edit" element={<EditDocument />} />
+                  <Route path="/checklists" element={<Checklists />} />
+                  <Route path="/emergency" element={<Emergency />} />
                   <Route path="/share/:id" element={<ShareDocument />} />
                   <Route path="/mindmap" element={<DocumentMindmapPage />} />
                   <Route path="/consents" element={<ConsentRequests />} />
@@ -61,7 +72,6 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </BrowserRouter>
-          </LifeMilestonesProvider>
         </LanguageProvider>
       </AuthProvider>
     </PreferencesProvider>

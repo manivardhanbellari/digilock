@@ -1,8 +1,11 @@
 import { Plus, Search, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import DocumentCard from "../components/DocumentCard";
-import { documents } from "../data/mockData";
+import LoadState from "../components/LoadState";
+import { Field } from "../components/ui";
+import { useDocuments } from "../hooks/useDocuments";
+import { useLoad } from "../hooks/useLoad";
 
 const categoryColors = {
   All: { color: "from-slate-600 to-slate-500", icon: "📋" },
@@ -19,6 +22,13 @@ const categoryColors = {
 const categories = Object.keys(categoryColors);
 
 export default function Documents() {
+  const [params, setParams] = useSearchParams();
+  const owner = params.get("owner");
+  const expiry = params.get("expiry") || "all";
+  const { documents, loading, error } = useDocuments(owner);
+  const { data: family } = useLoad("/family");
+  const addLink = owner ? `/documents/add?owner=${encodeURIComponent(owner)}` : "/documents/add";
+  const setParam = (key, value) => setParams((current) => { value ? current.set(key, value) : current.delete(key); return current; });
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
 
@@ -26,9 +36,10 @@ export default function Documents() {
     return documents.filter((document) => {
       const matchesCategory = category === "All" || document.category === category;
       const matchesQuery = document.title.toLowerCase().includes(query.toLowerCase());
-      return matchesCategory && matchesQuery;
+      const matchesExpiry = expiry === "all" || (expiry === "soon" ? document.status.startsWith("Expires") : document.status === "Expired");
+      return matchesCategory && matchesQuery && matchesExpiry;
     });
-  }, [category, query]);
+  }, [category, documents, expiry, query]);
 
   const categoryStats = useMemo(() => {
     const stats = {};
@@ -40,7 +51,9 @@ export default function Documents() {
       }
     });
     return stats;
-  }, []);
+  }, [documents]);
+
+  if (loading || error) return <LoadState error={error} />;
 
   return (
     <div className="space-y-6">
@@ -48,10 +61,10 @@ export default function Documents() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-950 dark:text-white">Document Wallet</h1>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">Verified records with color-coded emotions and privacy-first actions.</p>
+          <p className="mt-1 text-slate-500 dark:text-slate-400">Your private records, organised by category.</p>
         </div>
         <Link 
-          to="/documents/add" 
+          to={addLink} 
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-5 py-3 font-semibold text-white transition shadow-lg"
         >
           <Plus size={18} /> Add Document
@@ -67,6 +80,21 @@ export default function Documents() {
           className="w-full bg-transparent outline-none dark:text-white placeholder-slate-400" 
           placeholder="Search by document title..." 
         />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Expiry" as="select" value={expiry} onChange={(event) => setParam("expiry", event.target.value === "all" ? "" : event.target.value)}>
+          <option value="all">All</option>
+          <option value="soon">Expiring within 60 days</option>
+          <option value="expired">Expired</option>
+        </Field>
+        {family?.joined.length > 0 && (
+          <Field label="Whose documents" as="select" value={owner || ""} onChange={(event) => setParam("owner", event.target.value)}>
+            <option value="">Mine</option>
+            {family.joined.map((link) => <option key={link.id} value={link.ownerId}>{link.owner?.name || "Family member"}</option>)}
+            {owner && !family.joined.some((link) => link.ownerId === owner) && <option value={owner}>Emergency access</option>}
+          </Field>
+        )}
       </div>
 
       {/* Category Filter with Colors */}
@@ -111,7 +139,7 @@ export default function Documents() {
           {query && ` matching "${query}"`}
         </p>
         {filtered.length === 0 && (
-          <Link to="/documents/add" className="text-sm font-semibold text-blue-600 hover:underline">
+          <Link to={addLink} className="text-sm font-semibold text-blue-600 hover:underline">
             Add one now →
           </Link>
         )}
@@ -127,12 +155,12 @@ export default function Documents() {
           <div className="col-span-full rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-12 text-center">
             <Zap size={48} className="mx-auto mb-4 text-slate-400" />
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">No documents found</h3>
-            <p className="text-slate-600 dark:text-slate-400 mb-6">Try adjusting your search or filters</p>
+            <p className="text-slate-600 dark:text-slate-400 mb-6">{documents.length ? "Try adjusting your search or filters" : "Add your first document to get started"}</p>
             <Link 
-              to="/documents/add"
+              to={addLink}
               className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition"
             >
-              Add First Document
+              Add Document
             </Link>
           </div>
         )}

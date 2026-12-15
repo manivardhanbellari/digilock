@@ -1,193 +1,53 @@
-# DigiNest Backend Setup Guide
+# Backend setup
 
-## Prerequisites
-- Node.js 22 or higher
-- MongoDB (locally or MongoDB Atlas)
+## Settings (`backend/.env`)
 
-## Installation
+| Setting | Needed | Purpose |
+|---|---|---|
+| `MONGODB_URI` | Yes | Database address, local or Atlas |
+| `ENCRYPTION_KEY` | Yes | 64 hex characters. `.env.example` has the command that makes one. Keep a safe copy. |
+| `CLIENT_ORIGIN` | For deployment | Frontend address, used for access and for links in emails and shares |
+| `NODE_ENV` | For deployment | `production` makes session cookies need HTTPS |
+| `TRUST_PROXY` | Most hosts | Number of proxies in front of the app, usually `1` |
+| `SMTP_URL`, `MAIL_FROM` | For real email | Without them, emails are printed in the terminal |
+| `ANTHROPIC_API_KEY` | For AI | Auto-fill from a scan, summaries and questions |
 
-### 1. Install Dependencies
+Don't commit `.env`.
+
+## Start
+
 ```bash
 cd backend
 npm install
-```
-
-### 2. Configure Environment Variables
-Create a `.env` file in the backend directory with the following:
-
-```env
-# MongoDB connection string
-MONGODB_URI=mongodb://localhost:27017/diginest
-# For MongoDB Atlas, use: MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/diginest
-
-# Required: at least 32 random characters (see .env.example)
-JWT_SECRET=<at least 32 random characters; see .env.example>
-
-# Server port
-PORT=5000
-
-# Frontend address allowed to call the API
-CLIENT_ORIGIN=http://localhost:5173
-
-# Environment
-NODE_ENV=development
-```
-
-### 3. Start MongoDB
-**Option A: Local MongoDB**
-```bash
-# On Windows
-mongod
-
-# On macOS (with Homebrew)
-brew services start mongodb-community
-
-# On Linux
-sudo systemctl start mongod
-```
-
-**Option B: MongoDB Atlas (Cloud)**
-1. Create a cluster on [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
-2. Get your connection string
-3. Update `MONGODB_URI` in `.env`
-
-### 4. Start the Backend Server
-```bash
 npm run dev
 ```
 
-The server will start on `http://localhost:5000`
+Expiry reminders are checked every hour while the server is running.
 
-You should see:
-```
-✓ MongoDB connected successfully
-✓ Server running on http://localhost:5000
-```
+## API
 
-## API Endpoints
+Everything is under `/api`. Requests other than GET need the header `X-Requested-With: DigiNest`. Login is a session cookie. Errors look like `{ "error": "message", "code": "OPTIONAL_CODE" }`.
 
-### Authentication Routes (`/api/auth`)
+| Path | What it does | Code |
+|---|---|---|
+| `/auth` | Register, login, email verification, password reset | `routes/auth.js` |
+| `/account` | Settings, devices, two-step login, export, deletion | `routes/account.js` |
+| `/documents` | Documents, files, versions, AI | `routes/documents.js` |
+| `/shares`, `/public` | Links, access history, pages opened from links | `routes/shares.js`, `routes/public.js` |
+| `/requests`, `/family`, `/emergency` | Consent requests, family, emergency access | `routes/people.js` |
+| `/reminders`, `/search` | Reminders and search | `routes/reminders.js` |
+| `/life-events` | Life events | `routes/lifeEvents.js` |
 
-#### Register
-- **POST** `/api/auth/register`
-- **Body:**
-  ```json
-  {
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "password123"
-  }
-  ```
-- **Response:**
-  ```json
-  {
-    "message": "User registered successfully",
-    "token": "jwt_token_here",
-    "user": {
-      "id": "user_id",
-      "name": "John Doe",
-      "email": "john@example.com"
-    }
-  }
-  ```
+## Deploying
 
-#### Login
-- **POST** `/api/auth/login`
-- **Body:**
-  ```json
-  {
-    "email": "john@example.com",
-    "password": "password123"
-  }
-  ```
-- **Response:**
-  ```json
-  {
-    "message": "Login successful",
-    "token": "jwt_token_here",
-    "user": {
-      "id": "user_id",
-      "name": "John Doe",
-      "email": "john@example.com"
-    }
-  }
-  ```
+1. Serve the frontend and backend over HTTPS on the same site, such as `app.example.com` and `api.example.com`. The login cookie isn't sent between unrelated domains.
+2. Set `NODE_ENV=production`, `CLIENT_ORIGIN`, `TRUST_PROXY` and `SMTP_URL`.
+3. Build the frontend with `VITE_API_URL=https://api.example.com/api`.
+4. Make the frontend host serve `index.html` for unknown paths.
+5. Back up the database, and keep `ENCRYPTION_KEY` somewhere separate.
 
-#### Get Current User
-- **GET** `/api/auth/me`
-- **Headers:** `Authorization: Bearer <token>`
-- **Response:**
-  ```json
-  {
-    "user": {
-      "id": "user_id",
-      "name": "John Doe",
-      "email": "john@example.com"
-    }
-  }
-  ```
+## Problems
 
-#### Verify Token
-- **POST** `/api/auth/verify`
-- **Headers:** `Authorization: Bearer <token>`
-- **Response:**
-  ```json
-  {
-    "valid": true,
-    "user": {
-      "id": "user_id",
-      "name": "John Doe",
-      "email": "john@example.com"
-    }
-  }
-  ```
-
-## Frontend Setup
-
-### 1. Install Dependencies
-```bash
-npm install
-```
-
-### 2. Start Development Server
-```bash
-npm run dev
-```
-
-The frontend will run on `http://localhost:5173`
-
-## Testing the Authentication Flow
-
-1. Start the backend server
-2. Start the frontend development server
-3. Navigate to `http://localhost:5173`
-4. Click "Create an account" or go to `/register`
-5. Fill in the registration form and submit
-6. You'll be redirected to the dashboard
-7. Access the user menu (top-right) to see logout option
-
-## Troubleshooting
-
-### MongoDB Connection Failed
-- Ensure MongoDB is running
-- Check `MONGODB_URI` in `.env`
-- For MongoDB Atlas, ensure IP whitelist includes your IP
-
-### CORS Errors
-- The backend allows requests from `http://localhost:5173` by default
-- For another address, set `CLIENT_ORIGIN` in `backend/.env`
-
-### JWT Token Errors
-- Change `JWT_SECRET` in `.env` (use a strong random string in production)
-- Clear browser localStorage and login again
-
-## Production Deployment
-
-Before deploying to production:
-
-1. Update `JWT_SECRET` to a strong random string
-2. Update `NODE_ENV` to `production`
-3. Update MongoDB to a production instance (e.g., MongoDB Atlas)
-4. Set `CLIENT_ORIGIN` to your production domain, and build the frontend with `VITE_API_URL` set
-5. Set up environment variables on your hosting platform
-6. Use HTTPS for all connections
+- **MongoDB connection failed:** check that MongoDB is running, and for Atlas that your IP address is allowed.
+- **CORS error:** `CLIENT_ORIGIN` must match the address in the browser exactly.
+- **An old account doesn't work:** accounts and documents from before encryption was added use a different format. Register again.

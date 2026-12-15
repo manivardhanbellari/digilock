@@ -1,131 +1,65 @@
-import { Eye, EyeOff, LockKeyhole, ShieldCheck, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import DocumentNotFound from "../components/DocumentNotFound";
-import { documents } from "../data/mockData";
-
-const allFields = ["Name", "Date of Birth", "Address", "Last 4 Digits", "Document Number", "Issue Date", "Expiry Date", "Photo"];
-const durations = ["10 minutes", "1 hour", "1 day", "7 days", "Custom"];
+import FieldPicker from "../components/FieldPicker";
+import LoadState from "../components/LoadState";
+import { Button, buttonClass, Card, CopyLink, DurationOptions, Field, formatTime, formData, Notice, PageHeader } from "../components/ui";
+import { useAction } from "../hooks/useAction";
+import { useDocument } from "../hooks/useDocuments";
+import { api } from "../services/api";
 
 export default function ShareDocument() {
   const { id } = useParams();
-  const document = documents.find((item) => item.id === id);
-  const [selected, setSelected] = useState(["Name", "Last 4 Digits", "Issue Date"]);
-  const [duration, setDuration] = useState("10 minutes");
-  const [organization, setOrganization] = useState("City Scholarship Board");
-  const [purpose, setPurpose] = useState("Eligibility verification");
-  const [success, setSuccess] = useState(false);
+  const { document, loading, error } = useDocument(id);
+  if (loading || error) return <LoadState error={error} />;
+  if (!document) return <DocumentNotFound />;
+  return <ShareForm key={id} document={document} />;
+}
 
-  const hidden = useMemo(() => allFields.filter((field) => !selected.includes(field)), [selected]);
+function ShareForm({ document }) {
+  const { busy, error, run } = useAction();
+  const [choice, setChoice] = useState({ fields: [], includeFile: false });
+  const [share, setShare] = useState(null);
+  const submit = (event) => {
+    const { recipient, purpose, minutes } = formData(event);
+    run(async () => setShare((await api.post("/shares", { documentId: document.id, ...choice, recipient, purpose, minutes: Number(minutes) })).share));
+  };
 
-  function toggle(field) {
-    setSelected((items) => (items.includes(field) ? items.filter((item) => item !== field) : [...items, field]));
+  if (share) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <PageHeader title="Secure link ready" description={`For ${share.recipient}. Works until ${formatTime(share.expiresAt)}.`} />
+        <Card>
+          <CopyLink link={share.link} />
+          <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Anyone with this link can open it, so send it only to {share.recipient}. They are asked for their name, and every view appears in your Access History.</p>
+          <Link to="/history" className={`${buttonClass("soft")} mt-4`}>View or cancel shares</Link>
+        </Card>
+      </div>
+    );
   }
 
-  if (!document) return <DocumentNotFound />;
-
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">Selective sharing demo</p>
-        <h1 className="mt-1 text-3xl font-bold text-slate-950 dark:text-white">Share only what is needed</h1>
-        <p className="mt-2 max-w-3xl text-slate-500 dark:text-slate-400">Choose exact document fields, set a time limit, and generate consent-based access that expires automatically.</p>
+    <form onSubmit={submit} className="space-y-6">
+      <PageHeader title="Share only what is needed" description={`Choose what to share from ${document.title}. Everything else stays hidden on the server.`} />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card title="What to share"><FieldPicker document={document} value={choice} onChange={setChoice} /></Card>
+        <Card title="Who and why">
+          <div className="space-y-4">
+            <Field label="Recipient" name="recipient" required maxLength={120} placeholder="City Scholarship Board" />
+            <Field label="Purpose" name="purpose" required maxLength={300} placeholder="Eligibility check" />
+            <Field label="Access duration" name="minutes" as="select" defaultValue={1440}><DurationOptions /></Field>
+            <h3 className="pt-2 font-bold">They will see</h3>
+            {Object.entries(document.fields).map(([name, value]) => {
+              const shown = choice.fields.includes(name);
+              const Icon = shown ? Eye : EyeOff;
+              return <p key={name} className={`flex items-center justify-between gap-3 rounded-2xl p-3 ${shown ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"}`}><span className="break-all"><b>{name}</b>: {shown ? value : "Hidden"}</span><Icon size={18} className="shrink-0" /></p>;
+            })}
+            <Notice>{error}</Notice>
+            <Button type="submit" disabled={busy || (!choice.fields.length && !choice.includeFile)} className="w-full">{busy ? "Creating..." : "Create secure link"}</Button>
+          </div>
+        </Card>
       </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_0.95fr]">
-        <section className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="rounded-3xl bg-gradient-to-br from-blue-50 to-indigo-50 p-5 dark:from-slate-800 dark:to-indigo-950">
-            <div className="flex items-start gap-4">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-white">
-                <ShieldCheck size={22} />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Selected document</p>
-                <h2 className="text-2xl font-bold text-slate-950 dark:text-white">{document.title}</h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{document.category} - {document.status}</p>
-              </div>
-            </div>
-          </div>
-
-          <h3 className="mt-6 text-lg font-bold text-slate-950 dark:text-white">Field permissions</h3>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {allFields.map((field) => (
-              <label key={field} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-4 transition ${selected.includes(field) ? "border-indigo-300 bg-indigo-50 dark:border-indigo-700 dark:bg-indigo-950" : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"}`}>
-                <span className="font-medium text-slate-800 dark:text-slate-100">{field}</span>
-                <input checked={selected.includes(field)} onChange={() => toggle(field)} type="checkbox" className="h-5 w-5 accent-indigo-600" />
-              </label>
-            ))}
-          </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Requester organization name
-              <input value={organization} onChange={(event) => setOrganization(event.target.value)} className="mt-2 w-full rounded-2xl border border-slate-200 px-4 py-3 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-            </label>
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Purpose
-              <input value={purpose} onChange={(event) => setPurpose(event.target.value)} className="mt-2 w-full rounded-2xl border border-slate-200 px-4 py-3 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-            </label>
-          </div>
-
-          <h3 className="mt-6 text-lg font-bold text-slate-950 dark:text-white">Access duration</h3>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {durations.map((item) => (
-              <button key={item} onClick={() => setDuration(item)} className={`rounded-full px-4 py-2 text-sm font-semibold ${duration === item ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}`} type="button">
-                {item}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-[2rem] border border-indigo-100 bg-gradient-to-br from-white to-indigo-50 p-6 shadow-xl shadow-indigo-100 dark:border-slate-800 dark:from-slate-900 dark:to-indigo-950 dark:shadow-none">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500 text-white">
-              <LockKeyhole size={22} />
-            </div>
-            <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Live sharing preview</p>
-              <h2 className="text-2xl font-bold text-slate-950 dark:text-white">{organization || "Requester"}</h2>
-            </div>
-          </div>
-          <div className="mt-6 rounded-3xl bg-white p-5 shadow-sm dark:bg-slate-900">
-            <p className="text-sm text-slate-500 dark:text-slate-400">Purpose</p>
-            <p className="font-semibold text-slate-950 dark:text-white">{purpose || "Purpose will appear here"}</p>
-          </div>
-          <div className="mt-5 grid gap-3">
-            {selected.map((field) => (
-              <div key={field} className="flex items-center justify-between rounded-2xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                <span><b>{field}</b>: {document.fields[field] || "Selected for sharing"}</span>
-                <Eye size={18} />
-              </div>
-            ))}
-            {hidden.map((field) => (
-              <div key={field} className="flex items-center justify-between rounded-2xl bg-slate-100 p-4 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                <span><b>{field}</b>: Hidden</span>
-                <EyeOff size={18} />
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-            <p className="font-bold">Duration: {duration}</p>
-            <p className="mt-1 text-sm">Access will expire automatically after the selected time.</p>
-          </div>
-          <button onClick={() => setSuccess(true)} className="mt-6 w-full rounded-2xl bg-indigo-600 px-5 py-4 font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-700 dark:shadow-none" type="button">
-            Generate Share Request
-          </button>
-        </section>
-      </div>
-
-      {success && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900">
-            <button onClick={() => setSuccess(false)} className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-slate-100 dark:bg-slate-800" type="button" aria-label="Close success modal"><X size={18} /></button>
-            <ShieldCheck className="text-emerald-500" size={42} />
-            <h2 className="mt-4 text-2xl font-bold text-slate-950 dark:text-white">Share request generated</h2>
-            <p className="mt-3 text-slate-600 dark:text-slate-300">Selected fields were shared for the selected duration. Access will expire automatically.</p>
-          </div>
-        </div>
-      )}
-    </div>
+    </form>
   );
 }

@@ -1,92 +1,53 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect } from "react";
-import { authService } from "../services/auth";
+import { createContext, useContext, useEffect, useState } from "react";
+import { api } from "../services/api";
 
 const AuthContext = createContext();
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
 
-  // Check if user is already authenticated on mount
   useEffect(() => {
-    const initAuth = async () => {
-      const token = authService.getToken();
-      if (token) {
-        try {
-          const result = await authService.verifyToken();
-          if (result && result.user) {
-            setUser(result.user);
-            setIsAuthenticated(true);
-          } else {
-            setIsAuthenticated(false);
-            setUser(null);
-          }
-        } catch (err) {
-          console.error("Auth verification failed:", err);
-          setIsAuthenticated(false);
-          setUser(null);
-          setError(err.message);
-        }
-      }
-      setLoading(false);
-    };
-
-    initAuth();
+    const endSession = () => setUser(null);
+    window.addEventListener("session-ended", endSession);
+    api
+      .get("/auth/me")
+      .then((data) => setUser(data.user))
+      .catch((err) => err.response?.status !== 401 && setError(err.message))
+      .finally(() => setLoading(false));
+    return () => window.removeEventListener("session-ended", endSession);
   }, []);
 
+  // Resolves to false when the account also needs a two-step code
+  const login = async (email, password, code) => {
+    const data = await api.post("/auth/login", { email, password, code });
+    if (data.twoFactorRequired) return false;
+    setError("");
+    setUser(data.user);
+    return true;
+  };
+
   const register = async (name, email, password) => {
-    try {
-      setError(null);
-      const result = await authService.register(name, email, password);
-      setUser(result.user);
-      setIsAuthenticated(true);
-      return result;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    }
+    const data = await api.post("/auth/register", { name, email, password });
+    setError("");
+    setUser(data.user);
   };
 
-  const login = async (email, password) => {
-    try {
-      setError(null);
-      const result = await authService.login(email, password);
-      setUser(result.user);
-      setIsAuthenticated(true);
-      return result;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    }
-  };
-
-  const logout = () => {
-    authService.logout();
+  const logout = async () => {
+    await api.post("/auth/logout").catch((err) => {
+      // Already logged out is fine; anything else means the session is still open
+      if (err.response?.status !== 401) throw err;
+    });
     setUser(null);
-    setIsAuthenticated(false);
-    setError(null);
   };
 
-  const value = {
-    user,
-    loading,
-    isAuthenticated,
-    error,
-    register,
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, setUser, loading, isAuthenticated: Boolean(user), error, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };

@@ -4,26 +4,30 @@
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 
-dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
+dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
-const PLACEHOLDER_SECRETS = [
-  "your_super_secret_jwt_key_change_in_production",
-  "your_secret_key",
-  "diginest_dev_secret_change_me",
-];
+const { ENCRYPTION_KEY = "" } = process.env;
 
-const { JWT_SECRET } = process.env;
-
-if (!JWT_SECRET || JWT_SECRET.length < 32 || PLACEHOLDER_SECRETS.includes(JWT_SECRET)) {
+if (!/^[0-9a-f]{64}$/i.test(ENCRYPTION_KEY)) {
   throw new Error(
-    "JWT_SECRET must be set in backend/.env to a random value of at least 32 characters. Generate one with: " +
-      `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`,
+    "ENCRYPTION_KEY must be set in backend/.env to 64 hex characters. Generate one with: " +
+      `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`,
   );
 }
 
+const origins = (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map((origin) => origin.trim());
+
 export const env = {
-  JWT_SECRET,
+  ENCRYPTION_KEY,
+  PRODUCTION: process.env.NODE_ENV === "production",
   MONGODB_URI: process.env.MONGODB_URI || "mongodb://localhost:27017/diginest",
   PORT: process.env.PORT || 5000,
-  CLIENT_ORIGINS: (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map((origin) => origin.trim()),
+  CLIENT_ORIGINS: origins,
+  // Used for links in emails and shares
+  APP_URL: origins[0],
+  // How many proxies sit in front of the server, such as 1 on most hosting services
+  TRUST_PROXY: Number(process.env.TRUST_PROXY) || 0,
+  SMTP_URL: process.env.SMTP_URL || "",
+  MAIL_FROM: process.env.MAIL_FROM || "DigiNest <no-reply@localhost>",
+  AI_ENABLED: Boolean(process.env.ANTHROPIC_API_KEY),
 };

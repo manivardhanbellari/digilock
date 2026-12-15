@@ -5,7 +5,7 @@ import MilestoneTooltip from "./MilestoneTooltip";
 import MilestoneDetailPanel from "./MilestoneDetailPanel";
 import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
-export default function LifeRoadmapCanvas({ milestones }) {
+export default function LifeRoadmapCanvas({ milestones, onRemove }) {
   const containerRef = useRef(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -78,13 +78,13 @@ export default function LifeRoadmapCanvas({ milestones }) {
 
       {/* Controls */}
       <div className="absolute top-4 left-4 z-20 flex gap-2 no-drag">
-        <button onClick={handleZoomOut} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
+        <button type="button" aria-label="Zoom out" onClick={handleZoomOut} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
           <ZoomOut size={20} />
         </button>
-        <button onClick={handleReset} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
+        <button type="button" aria-label="Reset view" onClick={handleReset} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
           <Maximize size={20} />
         </button>
-        <button onClick={handleZoomIn} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
+        <button type="button" aria-label="Zoom in" onClick={handleZoomIn} className="p-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border border-slate-200/50 dark:border-slate-700/50 rounded-xl shadow-sm text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-all">
           <ZoomIn size={20} />
         </button>
       </div>
@@ -150,7 +150,8 @@ export default function LifeRoadmapCanvas({ milestones }) {
       {/* Detail Panel overlay */}
       <div className="no-drag">
         <MilestoneDetailPanel 
-          milestone={selectedMilestone} 
+          milestone={milestones.find((item) => item.id === selectedMilestone?.id)}
+          onRemove={onRemove}
           onClose={() => setSelectedMilestone(null)} 
         />
       </div>

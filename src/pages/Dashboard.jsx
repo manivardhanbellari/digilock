@@ -4,15 +4,18 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import ColorBadge from "../components/ColorBadge";
 import DocumentCard from "../components/DocumentCard";
 import EmotionCard from "../components/EmotionCard";
+import LoadState from "../components/LoadState";
 import PrivacyMeter from "../components/PrivacyMeter";
 import ReminderCard from "../components/ReminderCard";
+import { countByYear } from "../data/timeline";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
-import { consentRequests, documents, familyMembers, graphData, reminders } from "../data/mockData";
+import { useDocuments } from "../hooks/useDocuments";
+import { useLoad } from "../hooks/useLoad";
 
 const actions = [
   ["/documents/add", "addDocument", FilePlus2],
-  ["/share/aadhaar", "shareDocument", Share2],
+  ["/documents", "shareDocument", Share2],
   ["/mindmap", "viewMindmap", Brain],
   ["/family", "addFamilyMember", Users],
   ["/reminders", "viewReminders", Bell],
@@ -21,16 +24,25 @@ const actions = [
 export default function Dashboard() {
   const { user } = useAuth();
   const { t } = useLanguage();
-  const pending = consentRequests.filter((item) => item.status === "Pending");
-  const activeReminders = reminders.filter((item) => item.status !== "Completed");
-  const expiringDocs = documents.filter((doc) => doc.status && doc.status.includes("Expir"));
-  const displayName = user?.name?.split(" ")[0] || "Aarav";
+  const { documents, loading, error } = useDocuments();
+  const { data: requestData } = useLoad("/requests");
+  const { data: reminderData } = useLoad("/reminders");
+  const { data: familyData } = useLoad("/family");
+  const pending = requestData?.received.filter((item) => item.status === "Pending") || [];
+  const activeReminders = reminderData?.reminders.filter((item) => item.status !== "Completed") || [];
+  const familyMembers = familyData?.members || [];
+  const healthDocs = documents.filter((doc) => doc.category === "Health");
+  const graphData = countByYear(documents.map((doc) => ({ year: Number(doc.issueDate.slice(0, 4)) })));
+  const expiringDocs = documents.filter((doc) => doc.status.startsWith("Expire"));
+  const currentCount = documents.filter((doc) => doc.status !== "Expired").length;
+  const currentPercent = documents.length ? (currentCount / documents.length) * 100 : 0;
+  const displayName = user?.name?.split(" ")[0] || "";
 
   return (
     <div className="space-y-6">
       <EmotionCard
         title={t("welcomeBack", { name: displayName })}
-        description={t("recordsReady")}
+        description={t("recordsReady", { count: loading || error ? "–" : documents.length })}
         emotion="trust"
         icon={ShieldCheck}
       >
@@ -55,19 +67,18 @@ export default function Dashboard() {
             <div>
               <div className="mb-1 flex justify-between text-sm">
                 <span>{t("verifiedDocuments")}</span>
-                <span className="font-bold">7/10</span>
+                <span className="font-bold">{loading || error ? "–" : `${currentCount}/${documents.length}`}</span>
               </div>
               <div className="h-2 w-full rounded-full bg-white/30">
-                <div className="h-full rounded-full bg-white transition-all" style={{ width: "70%" }} />
+                <div className="h-full rounded-full bg-white transition-all" style={{ width: `${currentPercent}%` }} />
               </div>
             </div>
           </div>
         </EmotionCard>
 
-        <EmotionCard title={t("healthSafetyStatus")} description={t("vaccinationRecords")} emotion="safety" icon={Heart}>
+        <EmotionCard title={t("healthSafetyStatus")} description={`${t("documents")}: ${healthDocs.length}`} emotion="safety" icon={Heart}>
           <div className="space-y-3">
-            <p className="text-sm opacity-90">✓ {t("vaccinationActive")}</p>
-            <p className="text-sm opacity-90">✓ {t("healthInsuranceActive")}</p>
+            {healthDocs.slice(0, 3).map((doc) => <p key={doc.id} className="text-sm opacity-90">• {doc.title} - {doc.status}</p>)}
           </div>
         </EmotionCard>
 
@@ -119,6 +130,12 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <h2 className="mb-4 text-lg font-bold text-slate-950 dark:text-white">{t("recentDocuments")}</h2>
+          {(loading || error) && <LoadState error={error} />}
+          {!loading && !error && documents.length === 0 && (
+            <Link to="/documents/add" className="block rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center font-semibold text-blue-600 dark:border-slate-700 dark:text-blue-400">
+              {t("addDocument")}
+            </Link>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             {documents.slice(0, 4).map((document) => (
               <DocumentCard key={document.id} document={document} />
@@ -130,7 +147,7 @@ export default function Dashboard() {
           <div>
             <h2 className="mb-4 text-lg font-bold text-slate-950 dark:text-white">{t("consentAccess")}</h2>
             <PrivacyMeter
-              riskLevel={pending.length * 25}
+              riskLevel={Math.min(100, pending.length * 25)}
               title={t("activeAccessRisk")}
               description={
                 pending.length > 0
@@ -146,7 +163,7 @@ export default function Dashboard() {
               <div className="space-y-3">
                 {pending.slice(0, 2).map((consent) => (
                   <div key={consent.id} className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-950/30">
-                    <p className="text-sm font-medium text-yellow-900 dark:text-yellow-100">{consent.requester}</p>
+                    <p className="text-sm font-medium text-yellow-900 dark:text-yellow-100">{consent.organization}</p>
                     <p className="mt-1 text-xs text-yellow-800 dark:text-yellow-200">{consent.purpose}</p>
                     <ColorBadge status="pending" size="sm" className="mt-2" />
                   </div>

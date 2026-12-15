@@ -12,8 +12,8 @@ const emotionalFeatures = [
   {
     icon: Heart,
     color: "from-emerald-500 to-green-400",
-    title: "Verified Safety",
-    description: "Health & vaccinations verified and protected",
+    title: "Health Records",
+    description: "Health and vaccination records kept encrypted",
     emotion: "Safety (Green)",
   },
   {
@@ -33,7 +33,7 @@ const emotionalFeatures = [
   {
     icon: Brain,
     color: "from-purple-600 to-fuchsia-500",
-    title: "AI Mindmap",
+    title: "Mindmap",
     description: "Visualize your connected documents and data relationships",
     emotion: "Intelligence (Purple)",
   },
@@ -85,7 +85,7 @@ export default function Landing() {
                     Get Started <ArrowRight size={18} />
                   </Link>
                   <Link to="/login" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-900 px-6 py-3 font-semibold transition">
-                    View Demo
+                    Login
                   </Link>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -205,7 +205,7 @@ export default function Landing() {
           <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white p-12 text-center">
             <h2 className="text-3xl font-bold mb-4">Ready to Organize Your Life?</h2>
             <p className="text-lg opacity-90 mb-8 max-w-2xl mx-auto">
-              Join thousands of citizens protecting their documents with DigiNest. Start with free account today.
+              Create an account and add your first document in a minute.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
               <Link to="/register" className="inline-flex items-center gap-2 bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 font-bold rounded-lg transition">

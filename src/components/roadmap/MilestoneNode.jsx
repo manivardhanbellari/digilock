@@ -49,8 +49,9 @@ export default function MilestoneNode({ milestone, x, y, onClick, onMouseEnter, 
   const poleHeight = 80;
 
   return (
-    <div
-      className="absolute flex flex-col items-center justify-end cursor-pointer group"
+    <button
+      type="button"
+      className="no-drag absolute flex flex-col items-center justify-end cursor-pointer group"
       style={{
         left: x,
         top: y,
@@ -89,9 +90,10 @@ export default function MilestoneNode({ milestone, x, y, onClick, onMouseEnter, 
       <div className={`absolute bottom-0 w-3 h-3 rounded-full ${pole} border-2 border-white dark:border-slate-800 shadow-sm transform translate-y-1/2 transition-transform duration-300 group-hover:scale-125 z-0`} />
       
       {/* Year Label */}
-      <div className="absolute -bottom-6 transition-opacity duration-300 opacity-90 group-hover:opacity-100 font-bold text-xs text-slate-700 dark:text-slate-300 drop-shadow-md">
+      <div className="absolute top-full w-44 pt-2 text-center transition-opacity duration-300 opacity-90 group-hover:opacity-100 font-bold text-xs text-slate-700 dark:text-slate-300 drop-shadow-md">
         {milestone.year}
+        <span className="block truncate">{milestone.title}</span>
       </div>
-    </div>
+    </button>
   );
 }

@@ -1,11 +1,16 @@
 import { Plus, Upload, Filter } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useLifeMilestones } from "../context/LifeMilestonesContext";
+import LoadState from "../components/LoadState";
+import { Notice } from "../components/ui";
+import { useAction } from "../hooks/useAction";
+import { useTimeline } from "../hooks/useTimeline";
+import { api } from "../services/api";
 import LifeRoadmapCanvas from "../components/roadmap/LifeRoadmapCanvas";
 import { useState, useMemo } from "react";
 
 export default function LifeEvents() {
-  const { lifeMilestones } = useLifeMilestones();
+  const { timeline: lifeMilestones, loading, error: loadError, reload } = useTimeline();
+  const { error, run } = useAction();
   const [activeFilter, setActiveFilter] = useState("all");
 
   const filters = [
@@ -26,6 +31,12 @@ export default function LifeEvents() {
     return lifeMilestones.filter(m => m.category === activeFilter);
   }, [lifeMilestones, activeFilter]);
 
+  const removeEvent = (id) => window.confirm("Delete this life event?") && run(async () => {
+    await api.delete(`/life-events/${id}`);
+    reload();
+  });
+
+  if (loading || loadError) return <LoadState error={loadError} />;
   return (
     <div className="space-y-6 h-[calc(100vh-2rem)] flex flex-col">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between shrink-0">
@@ -43,6 +54,7 @@ export default function LifeEvents() {
         </div>
       </div>
 
+      <Notice>{error}</Notice>
       <div className="flex flex-wrap gap-2 shrink-0">
         <div className="flex items-center gap-2 mr-2 text-slate-400 dark:text-slate-500">
           <Filter size={16} />
@@ -64,7 +76,7 @@ export default function LifeEvents() {
       </div>
 
       <div className="flex-1 relative rounded-[2rem] overflow-hidden shadow-sm border border-slate-200/50 dark:border-slate-800/50">
-        <LifeRoadmapCanvas milestones={filteredMilestones} />
+        <LifeRoadmapCanvas milestones={filteredMilestones} onRemove={removeEvent} />
       </div>
     </div>
   );
