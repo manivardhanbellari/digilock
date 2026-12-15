@@ -27,7 +27,7 @@ export default function Register() {
       await register(name, email, password);
       navigate("/dashboard");
     } catch (err) {
-      setLocalError(err.response?.data?.error || "Registration failed. Please try again.");
+      setLocalError(err.message);
     } finally {
       setIsLoading(false);
     }

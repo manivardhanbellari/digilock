@@ -1,14 +1,17 @@
 import { Clock, ExternalLink, History, Share2, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import DocumentNotFound from "../components/DocumentNotFound";
 import { documents } from "../data/mockData";
 
 export default function DocumentDetails() {
   const { id } = useParams();
-  const document = documents.find((item) => item.id === id) || documents[0];
+  const document = documents.find((item) => item.id === id);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryAllowed, setSummaryAllowed] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
+
+  if (!document) return <DocumentNotFound />;
 
   return (
     <div className="space-y-6">

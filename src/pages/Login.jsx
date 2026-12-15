@@ -20,7 +20,7 @@ export default function Login() {
       await login(email, password);
       navigate("/dashboard");
     } catch (err) {
-      setLocalError(err.response?.data?.error || "Login failed. Please try again.");
+      setLocalError(err.message);
     } finally {
       setIsLoading(false);
     }

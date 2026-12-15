@@ -3,19 +3,28 @@ import { Lock, LogOut, Moon, Palette, Sun, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { usePreferences } from "../context/PreferencesContext";
 
 export default function Settings() {
   const { logout, user } = useAuth();
   const { language, languages, setLanguage, t } = useLanguage();
+  const { theme, setTheme, elderMode, setElderMode } = usePreferences();
   const navigate = useNavigate();
   const [settings, setSettings] = useState({
-    theme: "System",
     colorMode: "emotional",
     interfaceMode: "Manual Mode",
     aiConsent: true,
     autoExpire: true,
     alerts: true,
   });
+
+  const interfaceMode = elderMode ? "Elder/Simple Mode" : settings.interfaceMode;
+
+  function selectInterfaceMode(value) {
+    const isElder = value === "Elder/Simple Mode";
+    setElderMode(isElder);
+    if (!isElder) updateSetting("interfaceMode", value);
+  }
 
   function updateSetting(key, value) {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -59,12 +68,11 @@ export default function Settings() {
           </SettingGroup>
 
           <SettingGroup title={t("themeMode")} description={t("themeModeDescription")}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-3">
               {[
-                { label: t("light"), value: "Light", icon: Sun },
-                { label: t("dark"), value: "Dark", icon: Moon },
-                { label: t("auto"), value: "System", icon: Palette },
-                { label: t("emotional"), value: "emotional", icon: Palette },
+                { label: t("light"), value: "light", icon: Sun },
+                { label: t("dark"), value: "dark", icon: Moon },
+                { label: t("auto"), value: "system", icon: Palette },
               ].map((mode) => {
                 const Icon = mode.icon;
 
@@ -72,9 +80,9 @@ export default function Settings() {
                   <button
                     key={mode.value}
                     type="button"
-                    onClick={() => updateSetting("theme", mode.value)}
+                    onClick={() => setTheme(mode.value)}
                     className={`flex flex-col items-center gap-2 rounded-lg px-4 py-3 font-medium transition ${
-                      settings.theme === mode.value
+                      theme === mode.value
                         ? "bg-blue-600 text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                     }`}
@@ -117,7 +125,7 @@ export default function Settings() {
                 <label
                   key={mode.value}
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition ${
-                    settings.interfaceMode === mode.value
+                    interfaceMode === mode.value
                       ? "border-blue-500 bg-blue-50 dark:border-blue-500 dark:bg-blue-950/30"
                       : "border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600"
                   }`}
@@ -125,8 +133,8 @@ export default function Settings() {
                   <input
                     type="radio"
                     name="interfaceMode"
-                    checked={settings.interfaceMode === mode.value}
-                    onChange={() => updateSetting("interfaceMode", mode.value)}
+                    checked={interfaceMode === mode.value}
+                    onChange={() => selectInterfaceMode(mode.value)}
                     className="h-4 w-4"
                   />
                   <div>

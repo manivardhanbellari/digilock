@@ -21,7 +21,7 @@ export default function LifeRoadmapCanvas({ milestones }) {
   const canvasHeight = 620;
 
   // Calculate milestone positions
-  const getMilestonePosition = (index, total) => {
+  const getMilestonePosition = (index) => {
     // Distribute them evenly along the x-axis
     const x = 300 + index * 300;
     
@@ -121,7 +121,7 @@ export default function LifeRoadmapCanvas({ milestones }) {
             </div>
           ) : (
             milestones.map((milestone, index) => {
-              const { x, y } = getMilestonePosition(index, milestones.length);
+              const { x, y } = getMilestonePosition(index);
               
               return (
                 <div key={milestone.id}>

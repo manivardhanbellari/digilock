@@ -1,6 +1,7 @@
 import { Eye, EyeOff, LockKeyhole, ShieldCheck, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import DocumentNotFound from "../components/DocumentNotFound";
 import { documents } from "../data/mockData";
 
 const allFields = ["Name", "Date of Birth", "Address", "Last 4 Digits", "Document Number", "Issue Date", "Expiry Date", "Photo"];
@@ -8,7 +9,7 @@ const durations = ["10 minutes", "1 hour", "1 day", "7 days", "Custom"];
 
 export default function ShareDocument() {
   const { id } = useParams();
-  const document = documents.find((item) => item.id === id) || documents[0];
+  const document = documents.find((item) => item.id === id);
   const [selected, setSelected] = useState(["Name", "Last 4 Digits", "Issue Date"]);
   const [duration, setDuration] = useState("10 minutes");
   const [organization, setOrganization] = useState("City Scholarship Board");
@@ -20,6 +21,8 @@ export default function ShareDocument() {
   function toggle(field) {
     setSelected((items) => (items.includes(field) ? items.filter((item) => item !== field) : [...items, field]));
   }
+
+  if (!document) return <DocumentNotFound />;
 
   return (
     <div className="space-y-6">

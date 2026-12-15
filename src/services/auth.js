@@ -1,41 +1,26 @@
 import axios from "axios";
 
-const API_URL = "http://localhost:5000/api/auth";
-const LOCAL_USERS_KEY = "diginest.localUsers";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+// Earlier versions stored plain-text passwords here. Remove any that remain.
+localStorage.removeItem("diginest.localUsers");
 
 const api = axios.create({
-  baseURL: API_URL,
+  baseURL: `${API_URL}/auth`,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 1200,
+  timeout: 15000,
 });
 
-function getLocalUsers() {
-  try {
-    return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalUsers(users) {
-  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
-}
-
-function createLocalSession(user) {
-  const token = `local-dev-token-${user.id}`;
+function saveSession({ token, user }) {
   localStorage.setItem("token", token);
   localStorage.setItem("user", JSON.stringify(user));
-  return { token, user };
 }
 
-function isNetworkFailure(error) {
-  return error.code === "ERR_NETWORK" || error.code === "ECONNABORTED" || !error.response;
-}
-
-function getNameFromEmail(email) {
-  return email.split("@")[0] || "User";
+function clearSession() {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
 }
 
 // Add token to requests
@@ -47,106 +32,46 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Give every failure a message that can be shown to the user
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    error.message = error.response
+      ? error.response.data?.error || "Something went wrong. Please try again."
+      : "Can't reach the server. Check that the backend is running, then try again.";
+    return Promise.reject(error);
+  },
+);
+
 export const authService = {
   register: async (name, email, password) => {
-    try {
-      const response = await api.post("/register", { name, email, password });
-      if (response.data.token) {
-        localStorage.setItem("token", response.data.token);
-        localStorage.setItem("user", JSON.stringify(response.data.user));
-      }
-      return response.data;
-    } catch (error) {
-      if (!isNetworkFailure(error)) throw error;
-
-      const normalizedEmail = email.trim().toLowerCase();
-      const users = getLocalUsers();
-      const existingUser = users.find((user) => user.email === normalizedEmail);
-
-      if (existingUser) {
-        const duplicateError = new Error("This email is already registered locally. Please login instead.");
-        duplicateError.response = { data: { error: duplicateError.message } };
-        throw duplicateError;
-      }
-
-      const user = {
-        id: `local-${Date.now()}`,
-        name: name.trim(),
-        email: normalizedEmail,
-        storage: "local development fallback",
-      };
-
-      users.push({ ...user, password });
-      saveLocalUsers(users);
-      return createLocalSession(user);
-    }
+    const { data } = await api.post("/register", { name, email, password });
+    saveSession(data);
+    return data;
   },
 
   login: async (email, password) => {
-    try {
-      const response = await api.post("/login", { email, password });
-      if (response.data.token) {
-        localStorage.setItem("token", response.data.token);
-        localStorage.setItem("user", JSON.stringify(response.data.user));
-      }
-      return response.data;
-    } catch (error) {
-      if (!isNetworkFailure(error)) throw error;
-
-      const normalizedEmail = email.trim().toLowerCase();
-      const users = getLocalUsers();
-      const localUser = users.find((user) => user.email === normalizedEmail && user.password === password);
-
-      if (localUser) {
-        const user = { ...localUser };
-        delete user.password;
-        return createLocalSession(user);
-      }
-
-      const user = {
-        id: `local-${Date.now()}`,
-        name: getNameFromEmail(normalizedEmail),
-        email: normalizedEmail,
-        storage: "local development fallback",
-      };
-
-      users.push({ ...user, password });
-      saveLocalUsers(users);
-      return createLocalSession(user);
-    }
+    const { data } = await api.post("/login", { email, password });
+    saveSession(data);
+    return data;
   },
 
-  logout: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-  },
+  logout: clearSession,
 
-  getCurrentUser: () => {
-    const user = localStorage.getItem("user");
-    return user ? JSON.parse(user) : null;
-  },
+  getToken: () => localStorage.getItem("token"),
 
-  getToken: () => {
-    return localStorage.getItem("token");
-  },
-
-  isAuthenticated: () => {
-    return !!localStorage.getItem("token");
-  },
-
+  // Throws if the server can't confirm the token. Only a rejected token is
+  // deleted, so a temporary outage doesn't discard a valid session.
   verifyToken: async () => {
     try {
-      const response = await api.post("/verify");
-      return response.data;
+      const { data } = await api.post("/verify");
+      return data;
     } catch (error) {
-      if (isNetworkFailure(error)) {
-        const user = authService.getCurrentUser();
-        return user ? { valid: true, user } : null;
+      if (error.response?.status === 401) {
+        clearSession();
+        return null;
       }
-
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      return null;
+      throw error;
     }
   },
 };

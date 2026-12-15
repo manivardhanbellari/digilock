@@ -1,6 +1,5 @@
 import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET || "diginest_dev_secret_change_me";
+import { env } from "../config/env.js";
 
 export const verifyToken = (req, res, next) => {
   try {
@@ -10,7 +9,7 @@ export const verifyToken = (req, res, next) => {
       return res.status(401).json({ error: "No token provided" });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, env.JWT_SECRET);
     req.userId = decoded.userId;
     next();
   } catch {

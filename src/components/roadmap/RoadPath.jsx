@@ -1,5 +1,11 @@
 import React from 'react';
 
+// Repeatable pseudo-random number from 0 to 1, so sparkles don't move on re-render
+function noise(seed) {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+
 export default function RoadPath({ width, height }) {
   const pathSegments = [];
   const midY = height / 2;
@@ -28,10 +34,10 @@ export default function RoadPath({ width, height }) {
     const s = [];
     for (let i = 0; i < width / 100; i++) {
       s.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 2 + 1,
-        opacity: Math.random() * 0.5 + 0.2
+        x: noise(i * 4) * width,
+        y: noise(i * 4 + 1) * height,
+        r: noise(i * 4 + 2) * 2 + 1,
+        opacity: noise(i * 4 + 3) * 0.5 + 0.2
       });
     }
     return s;

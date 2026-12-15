@@ -36,6 +36,7 @@ export const AuthProvider = ({ children }) => {
           console.error("Auth verification failed:", err);
           setIsAuthenticated(false);
           setUser(null);
+          setError(err.message);
         }
       }
       setLoading(false);
@@ -52,8 +53,7 @@ export const AuthProvider = ({ children }) => {
       setIsAuthenticated(true);
       return result;
     } catch (err) {
-      const errorMessage = err.response?.data?.error || err.message;
-      setError(errorMessage);
+      setError(err.message);
       throw err;
     }
   };
@@ -66,8 +66,7 @@ export const AuthProvider = ({ children }) => {
       setIsAuthenticated(true);
       return result;
     } catch (err) {
-      const errorMessage = err.response?.data?.error || err.message;
-      setError(errorMessage);
+      setError(err.message);
       throw err;
     }
   };

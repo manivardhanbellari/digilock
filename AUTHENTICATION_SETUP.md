@@ -41,7 +41,6 @@ src/
 │   └── AuthContext.jsx       # Global auth state management (NEW)
 ├── services/
 │   ├── auth.js               # Auth API service (NEW)
-│   └── firebase.js           # (Kept - can be removed if not using Firebase)
 ├── components/
 │   ├── ProtectedRoute.jsx    # Route protection component (NEW)
 │   └── Topbar.jsx            # Updated with user menu & logout
@@ -143,7 +142,7 @@ Visit: `http://localhost:5173`
 ### Backend `.env` File
 ```
 MONGODB_URI=mongodb://localhost:27017/diginest
-JWT_SECRET=your_super_secret_jwt_key_change_in_production
+JWT_SECRET=<at least 32 random characters; see .env.example>
 PORT=5000
 NODE_ENV=development
 ```

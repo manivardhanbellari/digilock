@@ -1,16 +1,35 @@
-# React + Vite
+# DigiNest
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A prototype personal and family document vault, with consent-based sharing, reminders, a life timeline and several languages.
 
-Currently, two official plugins are available:
+- **Frontend:** React, Vite and Tailwind CSS (`src/`)
+- **Backend:** Express and MongoDB (`backend/`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run it
 
-## React Compiler
+You need Node.js 22 or higher and a MongoDB database (local or Atlas).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. In `backend/`, copy `.env.example` to `.env` and set `MONGODB_URI` and `JWT_SECRET`.
+2. Start the backend:
+   ```bash
+   cd backend
+   npm install
+   npm run dev
+   ```
+3. In a second terminal, start the frontend from the project folder:
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. Open http://localhost:5173
 
-## Expanding the ESLint configuration
+Login needs the backend running. See [BACKEND_SETUP.md](./BACKEND_SETUP.md) for details.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Checks
+
+- Frontend: `npm test`, `npm run lint`, `npm run build`
+- Backend: `npm test` in `backend/`
+
+## What is real and what is mocked
+
+Registration and login use the backend. Documents, sharing, consents, family, reminders, access history, the AI summary and the voice assistant use sample data and do not save changes.

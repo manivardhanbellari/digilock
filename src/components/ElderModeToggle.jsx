@@ -1,18 +1,13 @@
 import { Accessibility } from "lucide-react";
-import { useEffect, useState } from "react";
+import { usePreferences } from "../context/PreferencesContext";
 
 export default function ElderModeToggle() {
-  const [enabled, setEnabled] = useState(() => localStorage.getItem("elderMode") === "true");
-
-  useEffect(() => {
-    document.body.classList.toggle("elder-mode", enabled);
-    localStorage.setItem("elderMode", String(enabled));
-  }, [enabled]);
+  const { elderMode: enabled, setElderMode } = usePreferences();
 
   return (
     <button
       type="button"
-      onClick={() => setEnabled((value) => !value)}
+      onClick={() => setElderMode(!enabled)}
       className={`flex h-10 items-center gap-2 rounded-full border px-3 text-sm shadow-sm transition ${
         enabled
           ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950 dark:text-emerald-200"

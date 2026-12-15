@@ -1,4 +1,4 @@
-import { Check, SlidersHorizontal, X, Clock, Plus, Send, FileText } from "lucide-react";
+import { Check, SlidersHorizontal, X, Clock, Plus, FileText } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import EmotionCard from "../components/EmotionCard";

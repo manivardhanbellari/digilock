@@ -49,10 +49,8 @@ cd backend
 # Install dependencies
 npm install
 
-# Create/update .env file with your MongoDB URI
-# MONGODB_URI=mongodb://localhost:27017/diginest
-# JWT_SECRET=your_secret_key
-# PORT=5000
+# Copy .env.example to .env, then set MONGODB_URI and JWT_SECRET.
+# The server will not start without a random JWT_SECRET of at least 32 characters.
 
 # Start the backend server
 npm run dev
@@ -123,13 +121,16 @@ DigiNest/
 ### Backend (.env)
 ```
 MONGODB_URI=mongodb://localhost:27017/diginest
-JWT_SECRET=your_super_secret_jwt_key_change_in_production
+JWT_SECRET=<at least 32 random characters; see .env.example>
 PORT=5000
+CLIENT_ORIGIN=http://localhost:5173
 NODE_ENV=development
 ```
 
-### Frontend (vite.config.js)
-No changes needed for local development (CORS is configured)
+### Frontend (.env, optional)
+```
+VITE_API_URL=http://localhost:5000/api
+```
 
 ## API Endpoints
 
@@ -146,10 +147,8 @@ No changes needed for local development (CORS is configured)
 2. **API Integration**: Connect other endpoints for documents, family groups, etc.
 3. **Email Verification**: Add email confirmation for new registrations
 4. **Password Reset**: Implement forgot password functionality
-5. **Rate Limiting**: Add rate limiting to prevent brute force attacks
-6. **Logging**: Implement proper logging for debugging
-7. **Testing**: Add unit tests and integration tests
-8. **Deployment**: Deploy backend to a service like Heroku, Railway, or AWS
+5. **Logging**: Implement proper logging for debugging
+6. **Deployment**: Deploy backend to a service like Heroku, Railway, or AWS
 
 ## Troubleshooting
 

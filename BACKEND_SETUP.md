@@ -1,7 +1,7 @@
 # DigiNest Backend Setup Guide
 
 ## Prerequisites
-- Node.js (v14 or higher)
+- Node.js 22 or higher
 - MongoDB (locally or MongoDB Atlas)
 
 ## Installation
@@ -20,11 +20,14 @@ Create a `.env` file in the backend directory with the following:
 MONGODB_URI=mongodb://localhost:27017/diginest
 # For MongoDB Atlas, use: MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/diginest
 
-# JWT secret key (change this in production!)
-JWT_SECRET=your_super_secret_jwt_key_change_in_production
+# Required: at least 32 random characters (see .env.example)
+JWT_SECRET=<at least 32 random characters; see .env.example>
 
 # Server port
 PORT=5000
+
+# Frontend address allowed to call the API
+CLIENT_ORIGIN=http://localhost:5173
 
 # Environment
 NODE_ENV=development
@@ -171,8 +174,8 @@ The frontend will run on `http://localhost:5173`
 - For MongoDB Atlas, ensure IP whitelist includes your IP
 
 ### CORS Errors
-- Backend is configured to allow requests from `http://localhost:5173`
-- For production, update the CORS origin in `backend/server.js`
+- The backend allows requests from `http://localhost:5173` by default
+- For another address, set `CLIENT_ORIGIN` in `backend/.env`
 
 ### JWT Token Errors
 - Change `JWT_SECRET` in `.env` (use a strong random string in production)
@@ -185,6 +188,6 @@ Before deploying to production:
 1. Update `JWT_SECRET` to a strong random string
 2. Update `NODE_ENV` to `production`
 3. Update MongoDB to a production instance (e.g., MongoDB Atlas)
-4. Update CORS origin to your production domain
+4. Set `CLIENT_ORIGIN` to your production domain, and build the frontend with `VITE_API_URL` set
 5. Set up environment variables on your hosting platform
 6. Use HTTPS for all connections
