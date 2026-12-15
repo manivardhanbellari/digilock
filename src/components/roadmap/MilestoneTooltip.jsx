@@ -1,49 +1,29 @@
-export default function MilestoneTooltip({ milestone, x, y }) {
-  if (!milestone) return null;
+import { Badge } from "../ui";
+import { formatLifeDate, lifeCategory } from "../life/categories";
+import { MID } from "./geometry";
 
+// Shown above low milestones and below high ones, so it stays on the canvas
+export default function MilestoneTooltip({ milestone, x, y }) {
+  const above = y >= MID + 20;
+  const category = lifeCategory(milestone.category);
+  const count = milestone.documents?.length || 0;
   return (
     <div
-      className="absolute z-50 p-4 w-72 rounded-[2rem] shadow-2xl pointer-events-none transition-all duration-300 opacity-100 scale-100"
-      style={{
-        left: x,
-        top: y - 160,
-        transform: "translate(-50%, -100%)",
-      }}
+      role="tooltip"
+      className="pointer-events-none absolute z-40 w-64 rounded-2xl border border-slate-200/70 bg-white/95 p-4 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+      style={{ left: x, top: above ? y - 136 : y + 60, transform: `translate(-50%, ${above ? "-100%" : "0"})` }}
     >
-      <div className="absolute inset-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-[2rem] border border-white/40 dark:border-slate-700/50"></div>
-      <div className="relative">
-        <div className="flex justify-between items-start mb-3">
-          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-lg">
-            {milestone.year}
-          </span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            {milestone.source === 'document' ? 'Document' : 'User Added'}
-          </span>
-        </div>
-        
-        <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight mb-2">
-          {milestone.title}
-        </h3>
-        
-        <p className="text-sm text-slate-600 dark:text-slate-300 line-clamp-2 mb-4 leading-relaxed font-medium">
-          {milestone.description}
-        </p>
-        
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200/50 dark:border-slate-700/50">
-          <span className="capitalize">{milestone.category}</span>
-          <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
-          {milestone.documents?.length > 0 ? (
-            <span className="text-emerald-600 dark:text-emerald-400">
-              {milestone.documents.length} doc{milestone.documents.length !== 1 ? 's' : ''}
-            </span>
-          ) : (
-            <span>No docs</span>
-          )}
-        </div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{formatLifeDate(milestone.date)}</span>
+        <Badge tone={milestone.source === "document" ? "blue" : "indigo"}>{milestone.source === "document" ? "Document" : "Life event"}</Badge>
       </div>
-      
-      {/* Premium Tooltip Arrow */}
-      <div className="absolute left-1/2 -bottom-2 w-4 h-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-r border-white/40 dark:border-slate-700/50 transform -translate-x-1/2 rotate-45"></div>
+      <p className="font-semibold leading-snug text-slate-900 dark:text-white">{milestone.title}</p>
+      {milestone.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{milestone.description}</p>}
+      <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <span>{category.label}</span>
+        <span className="h-1 w-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+        <span>{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
+      </div>
     </div>
   );
 }

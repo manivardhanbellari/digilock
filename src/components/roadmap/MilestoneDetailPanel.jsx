@@ -1,89 +1,71 @@
-import { X, Calendar, FileText, Tag } from "lucide-react";
+import { Calendar, FileText, Tag, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "../ui";
+import { Badge, Button, IconButton } from "../ui";
+import { formatLifeDate, importanceLabel, lifeCategory } from "../life/categories";
 
-export default function MilestoneDetailPanel({ milestone, onClose, onRemove }) {
+export default function MilestoneDetailPanel({ milestone, onClose, onRemove, removing }) {
   if (!milestone) return null;
+  const category = lifeCategory(milestone.category);
+  const Icon = category.icon;
+  const isEvent = milestone.source === "user";
 
   return (
-    <div className="absolute top-4 right-4 bottom-4 w-96 max-w-[calc(100%-2rem)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden transition-all duration-300 transform">
-      <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start">
-        <div>
-          <div className="flex gap-2 items-center mb-2">
-            <span className="text-xs font-bold px-2 py-1 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 rounded-lg uppercase tracking-wider">
-              {milestone.year}
-            </span>
-            <span className="text-xs font-semibold px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg">
-              {milestone.importance}
-            </span>
+    <aside
+      aria-label={`Details for ${milestone.title}`}
+      className="no-drag absolute bottom-3 right-3 top-3 z-50 flex w-96 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-xl animate-page-in dark:border-slate-800 dark:bg-slate-900/95"
+    >
+      <div className="flex items-start gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
+        <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 ${category.chip}`}><Icon size={20} /></div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex flex-wrap gap-1.5">
+            <Badge tone={isEvent ? "indigo" : "blue"}>{isEvent ? "Life event" : "Document"}</Badge>
+            {isEvent && <Badge tone={milestone.importance === "major" ? "amber" : "slate"}>{importanceLabel(milestone.importance)}</Badge>}
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white leading-tight">
-            {milestone.title}
-          </h2>
+          <h2 className="text-lg font-bold leading-tight text-slate-950 dark:text-white">{milestone.title}</h2>
         </div>
-        <button 
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-        >
-          <X size={20} />
-        </button>
+        <IconButton label="Close details" onClick={onClose}><X size={18} /></IconButton>
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto space-y-6">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
-            <FileText size={16} className="text-slate-400" /> Description
-          </h3>
-          <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
-            {milestone.description || "No description provided."}
-          </p>
+      <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400"><Calendar size={13} /> Date</span>
+            <span className="font-semibold text-slate-900 dark:text-white">{formatLifeDate(milestone.date)}</span>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400"><Tag size={13} /> Category</span>
+            <span className="font-semibold text-slate-900 dark:text-white">{category.label}</span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
-            <span className="block text-xs font-medium text-slate-500 mb-1 flex items-center gap-1">
-              <Tag size={14} /> Category
-            </span>
-            <span className="font-semibold text-slate-900 dark:text-white capitalize">
-              {milestone.category}
-            </span>
-          </div>
-          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
-            <span className="block text-xs font-medium text-slate-500 mb-1 flex items-center gap-1">
-              <Calendar size={14} /> Source
-            </span>
-            <span className="font-semibold text-slate-900 dark:text-white capitalize">
-              {milestone.source}
-            </span>
-          </div>
+        <div>
+          <h3 className="mb-1.5 text-sm font-semibold text-slate-900 dark:text-white">Description</h3>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">{milestone.description || "No description added."}</p>
         </div>
 
         {milestone.documents?.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
-              <FileText size={16} className="text-emerald-500" /> Attached Documents
-            </h3>
+            <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{isEvent ? "Linked documents" : "Open document"}</h3>
             <div className="space-y-2">
-              {milestone.documents.map(doc => (
-                <Link key={doc.id} to={`/documents/${doc.id}`} className="flex items-center gap-3 p-3 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl shadow-sm">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <FileText size={16} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{doc.name}</p>
-                    <p className="text-xs text-slate-500 capitalize">{doc.type}</p>
+              {milestone.documents.map((doc) => (
+                <Link key={doc.id} to={`/documents/${doc.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200/70 p-3 transition hover:border-indigo-200 hover:bg-indigo-50/50 dark:border-slate-700 dark:hover:border-indigo-900 dark:hover:bg-indigo-950/40">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><FileText size={16} /></div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{doc.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{doc.type}</p>
                   </div>
                 </Link>
               ))}
             </div>
           </div>
         )}
-
       </div>
 
-      {milestone.source === "user" && <div className="p-4 border-t border-slate-100 dark:border-slate-800"><Button tone="danger" className="w-full" onClick={() => onRemove(milestone.id)}>Delete life event</Button></div>}
-    </div>
+      {isEvent && (
+        <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+          <Button tone="danger" className="w-full" loading={removing} onClick={() => onRemove(milestone)}><Trash2 size={16} /> Delete life event</Button>
+        </div>
+      )}
+    </aside>
   );
 }

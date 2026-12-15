@@ -1,4 +1,5 @@
-import React from 'react';
+import { useMemo } from "react";
+import { roadPath } from "./geometry";
 
 // Repeatable pseudo-random number from 0 to 1, so sparkles don't move on re-render
 function noise(seed) {
@@ -7,145 +8,48 @@ function noise(seed) {
 }
 
 export default function RoadPath({ width, height }) {
-  const pathSegments = [];
-  const midY = height / 2;
-  pathSegments.push(`M 0 ${midY}`);
-  
-  const step = 600; 
-  const amplitude = height * 0.35;
-
-  for (let x = 0; x < width + step; x += step) {
-    const cp1x = x + step * 0.33;
-    const cp1y = midY - amplitude * 1.5;
-    
-    const cp2x = x + step * 0.66;
-    const cp2y = midY + amplitude * 1.5;
-    
-    const endX = x + step;
-    const endY = midY;
-
-    pathSegments.push(`C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${endX} ${endY}`);
-  }
-
-  const d = pathSegments.join(" ");
-
-  // Generate some random decorative sparkles along the path bounds
-  const sparkles = React.useMemo(() => {
-    const s = [];
-    for (let i = 0; i < width / 100; i++) {
-      s.push({
+  const d = roadPath(width);
+  const sparkles = useMemo(
+    () =>
+      Array.from({ length: Math.ceil(width / 90) }, (_, i) => ({
         x: noise(i * 4) * width,
         y: noise(i * 4 + 1) * height,
         r: noise(i * 4 + 2) * 2 + 1,
-        opacity: noise(i * 4 + 3) * 0.5 + 0.2
-      });
-    }
-    return s;
-  }, [width, height]);
+        opacity: noise(i * 4 + 3) * 0.4 + 0.15,
+      })),
+    [width, height],
+  );
 
   return (
-    <svg 
-      width={width} 
-      height={height} 
-      className="absolute top-0 left-0 pointer-events-none"
-      style={{ overflow: 'visible' }}
-    >
+    <svg width={width} height={height} className="pointer-events-none absolute left-0 top-0" aria-hidden="true">
       <defs>
-        <filter id="gardenGlow">
-          <feGaussianBlur stdDeviation="12" result="coloredBlur"/>
-          <feMerge>
-            <feMergeNode in="coloredBlur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
+        <filter id="roadGlow">
+          <feGaussianBlur stdDeviation="12" />
         </filter>
-        <linearGradient id="gardenGradientLight" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#a7f3d0" /> {/* emerald-200 */}
-          <stop offset="25%" stopColor="#ddd6fe" /> {/* violet-200 */}
-          <stop offset="50%" stopColor="#fbcfe8" /> {/* pink-200 */}
-          <stop offset="75%" stopColor="#fde68a" /> {/* amber-200 */}
-          <stop offset="100%" stopColor="#bae6fd" /> {/* sky-200 */}
+        <linearGradient id="roadGradientLight" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#c7d2fe" />
+          <stop offset="35%" stopColor="#a7f3d0" />
+          <stop offset="70%" stopColor="#fde68a" />
+          <stop offset="100%" stopColor="#fbcfe8" />
         </linearGradient>
-        <linearGradient id="gardenGradientDark" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#047857" /> {/* emerald-700 */}
-          <stop offset="25%" stopColor="#6d28d9" /> {/* violet-700 */}
-          <stop offset="50%" stopColor="#be185d" /> {/* pink-700 */}
-          <stop offset="75%" stopColor="#b45309" /> {/* amber-700 */}
-          <stop offset="100%" stopColor="#0369a1" /> {/* sky-700 */}
+        <linearGradient id="roadGradientDark" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#4338ca" />
+          <stop offset="35%" stopColor="#047857" />
+          <stop offset="70%" stopColor="#b45309" />
+          <stop offset="100%" stopColor="#be185d" />
         </linearGradient>
       </defs>
 
-      {/* Decorative background sparkles */}
       {sparkles.map((s, i) => (
-        <circle 
-          key={i} 
-          cx={s.x} 
-          cy={s.y} 
-          r={s.r} 
-          fill="currentColor" 
-          opacity={s.opacity}
-          className="text-emerald-400 dark:text-emerald-300"
-        />
+        <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="currentColor" opacity={s.opacity} className="text-indigo-300 dark:text-indigo-400" />
       ))}
 
-      {/* Shadow/Glow layer */}
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="url(#gardenGradientLight)" 
-        strokeWidth="60" 
-        strokeLinecap="round"
-        className="opacity-50 dark:hidden"
-        filter="url(#gardenGlow)"
-      />
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="url(#gardenGradientDark)" 
-        strokeWidth="60" 
-        strokeLinecap="round"
-        className="hidden dark:block opacity-60"
-        filter="url(#gardenGlow)"
-      />
-      
-      {/* Main road body - light mode */}
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="#f8fafc" 
-        strokeWidth="40" 
-        strokeLinecap="round"
-        className="dark:hidden"
-      />
-      
-      {/* Main road body - dark mode */}
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="#0f172a" 
-        strokeWidth="40" 
-        strokeLinecap="round"
-        className="hidden dark:block"
-      />
-      
-      {/* Dashed center line */}
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="url(#gardenGradientLight)" 
-        strokeWidth="4" 
-        strokeLinecap="round"
-        strokeDasharray="16 24"
-        className="dark:hidden opacity-80"
-      />
-      <path 
-        d={d} 
-        fill="none" 
-        stroke="url(#gardenGradientDark)" 
-        strokeWidth="4" 
-        strokeLinecap="round"
-        strokeDasharray="16 24"
-        className="hidden dark:block opacity-80"
-      />
+      <path d={d} fill="none" stroke="url(#roadGradientLight)" strokeWidth="64" strokeLinecap="round" className="opacity-60 dark:hidden" filter="url(#roadGlow)" />
+      <path d={d} fill="none" stroke="url(#roadGradientDark)" strokeWidth="64" strokeLinecap="round" className="hidden opacity-50 dark:block" filter="url(#roadGlow)" />
+      <path d={d} fill="none" stroke="#ffffff" strokeWidth="40" strokeLinecap="round" className="dark:hidden" />
+      <path d={d} fill="none" stroke="#0f172a" strokeWidth="40" strokeLinecap="round" className="hidden dark:block" />
+      <path d={d} fill="none" stroke="url(#roadGradientLight)" strokeWidth="4" strokeLinecap="round" strokeDasharray="16 22" className="dark:hidden" />
+      <path d={d} fill="none" stroke="url(#roadGradientDark)" strokeWidth="4" strokeLinecap="round" strokeDasharray="16 22" className="hidden dark:block" />
     </svg>
   );
 }

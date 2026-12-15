@@ -1,62 +1,191 @@
+import { AlertTriangle, BellRing, CalendarCheck, CheckCircle2, Clock, ExternalLink, Mail, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import LoadState from "../components/LoadState";
 import ReminderCard from "../components/ReminderCard";
-import { Button, buttonClass, Card, Empty, Field, formData, Notice, PageHeader } from "../components/ui";
+import StatCard from "../components/StatCard";
+import { Button, buttonClass, EmptyState, Field, IconButton, Modal, Notice, PageHeader, Tabs } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useAction";
 import { useLoad } from "../hooks/useLoad";
+import { confirmAction, toast } from "../lib/dialogs";
 import { api } from "../services/api";
 
-const groups = ["Renewal", "Correction", "Application Deadline", "Child Vaccination", "Personal Event"];
+// Must match GROUPS in backend/routes/reminders.js
+const GROUPS = ["Renewal", "Correction", "Application Deadline", "Child Vaccination", "Personal Event"];
+const SECTIONS = [
+  ["Overdue", "Overdue", "The date has passed", AlertTriangle, "text-red-600 dark:text-red-400"],
+  ["Urgent", "Due this week", "Within the next 7 days", Clock, "text-amber-600 dark:text-amber-400"],
+  ["Upcoming", "Upcoming", "Later on", CalendarCheck, "text-blue-600 dark:text-blue-400"],
+  ["Completed", "Completed", "Marked as done", CheckCircle2, "text-emerald-600 dark:text-emerald-400"],
+];
+
+const isoDay = (offsetDays) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
 
 export default function Reminders() {
-  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
   const { data, loading, error: loadError, reload } = useLoad("/reminders");
-  const { busy, error, run } = useAction();
-  if (loading || loadError) return <LoadState error={loadError} />;
+  const [filter, setFilter] = useState("all");
+  const [source, setSource] = useState("all");
+  const [busyId, setBusyId] = useState(null);
+  const adding = params.has("title") || params.get("new") === "1";
 
-  const act = (call) => run(async () => {
-    await call();
-    reload();
-  });
-  const add = (event) => {
-    const form = event.currentTarget;
-    const values = formData(event);
-    act(async () => {
-      await api.post("/reminders", values);
-      form.reset();
-    });
+  const reminders = useMemo(() => data?.reminders || [], [data]);
+  const counts = useMemo(() => Object.fromEntries(SECTIONS.map(([status]) => [status, reminders.filter((r) => r.status === status).length])), [reminders]);
+  const visible = reminders.filter((r) => (source === "all" || (source === "automatic") === r.automatic) && (filter === "all" || r.status === filter));
+
+  const openAdd = () => setParams({ new: "1" });
+  const closeAdd = () => setParams({}, { replace: true });
+
+  async function act(reminder, action, message) {
+    setBusyId(reminder.id);
+    try {
+      await action();
+      toast(message);
+      reload();
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+  const toggleDone = (reminder) => {
+    const done = reminder.status !== "Completed";
+    act(reminder, () => api.patch(`/reminders/${encodeURIComponent(reminder.id)}`, { done }), done ? "Marked as done" : "Moved back to your list");
+  };
+  const remove = async (reminder) => {
+    const ok = await confirmAction({ title: "Delete this reminder?", message: `"${reminder.title}" will be removed permanently.`, confirmLabel: "Delete", tone: "danger" });
+    if (ok) act(reminder, () => api.delete(`/reminders/${encodeURIComponent(reminder.id)}`), "Reminder deleted");
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Reminders" description="Expiry reminders are created from your documents and emailed 60, 30 and 7 days before." />
-      <Notice>{error}</Notice>
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-3">
-          {data.reminders.length === 0 && <Empty>Nothing is due. Documents that expire within 90 days appear here.</Empty>}
-          {data.reminders.map((reminder) => (
-            <div key={reminder.id} className="space-y-2">
-              <ReminderCard reminder={reminder} />
-              <div className="flex justify-end gap-2">
-                {reminder.automatic ? <Link className={buttonClass("soft")} to={`/documents/${reminder.documentId}`}>Open document</Link> : (
-                  <>
-                    <Button tone="soft" disabled={busy} onClick={() => act(() => api.patch(`/reminders/${reminder.id}`, { done: reminder.status !== "Completed" }))}>{reminder.status === "Completed" ? "Not done" : "Mark done"}</Button>
-                    <Button tone="danger" disabled={busy} onClick={() => act(() => api.delete(`/reminders/${reminder.id}`))}>Delete</Button>
-                  </>
-                )}
+      <PageHeader icon={BellRing} title="Reminders" description="Document expiries appear here automatically. Add your own for renewals, deadlines and family events.">
+        <Button onClick={openAdd}><Plus size={16} /> New reminder</Button>
+      </PageHeader>
+
+      {loading || loadError ? (
+        <LoadState error={loadError} onRetry={reload} rows={4} />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatCard title="Overdue" value={counts.Overdue} icon={AlertTriangle} tone="red" />
+            <StatCard title="Due this week" value={counts.Urgent} icon={Clock} tone="amber" />
+            <StatCard title="Upcoming" value={counts.Upcoming} icon={CalendarCheck} tone="blue" />
+            <StatCard title="Completed" value={counts.Completed} icon={CheckCircle2} tone="emerald" />
+          </div>
+
+          {reminders.length === 0 ? (
+            <EmptyState
+              icon={BellRing}
+              title="Nothing to remember right now"
+              description="Documents that expire within 90 days show up here on their own. You can also add a reminder for anything else."
+              action={<Button onClick={openAdd}><Plus size={16} /> Add a reminder</Button>}
+            />
+          ) : (
+            <>
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <Tabs value={filter} onChange={setFilter} tabs={[["all", "All", reminders.length], ...SECTIONS.map(([status, label]) => [status, label, counts[status]])]} />
+                <Tabs value={source} onChange={setSource} tabs={[["all", "All sources"], ["automatic", "Document expiry"], ["custom", "My reminders"]]} />
               </div>
-            </div>
-          ))}
-        </div>
-        <Card title="Add a reminder">
-          <form onSubmit={add} className="space-y-4">
-            <Field label="Title" name="title" required maxLength={150} defaultValue={params.get("title") || ""} />
-            <Field label="Category" name="group" as="select">{groups.map((group) => <option key={group}>{group}</option>)}</Field>
-            <Field label="Date" name="date" type="date" required />
-            <Button type="submit" disabled={busy}>Add</Button>
-          </form>
-        </Card>
-      </div>
+
+              {visible.length === 0 && <EmptyState icon={CheckCircle2} title="Nothing here" description="No reminders match this filter." />}
+
+              {SECTIONS.map(([status, label, hint, Icon, color]) => {
+                const items = visible.filter((r) => r.status === status);
+                if (!items.length) return null;
+                return (
+                  <section key={status} aria-labelledby={`section-${status}`} className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Icon size={18} className={color} />
+                      <h2 id={`section-${status}`} className="font-semibold text-slate-900 dark:text-white">{label}</h2>
+                      <span className="text-sm text-slate-500 dark:text-slate-400">· {hint}</span>
+                    </div>
+                    {items.map((reminder) => (
+                      <ReminderCard key={reminder.id} reminder={reminder}>
+                        {reminder.automatic ? (
+                          <Link className={buttonClass("outline", "sm")} to={`/documents/${reminder.documentId}`}><ExternalLink size={14} /> Open document</Link>
+                        ) : (
+                          <>
+                            <Button size="sm" tone={reminder.status === "Completed" ? "outline" : "soft"} loading={busyId === reminder.id} disabled={Boolean(busyId)} onClick={() => toggleDone(reminder)}>
+                              {reminder.status === "Completed" ? <><RotateCcw size={14} /> Undo</> : <><CheckCircle2 size={14} /> Mark done</>}
+                            </Button>
+                            <IconButton label={`Delete ${reminder.title}`} disabled={Boolean(busyId)} onClick={() => remove(reminder)} className="text-slate-400 hover:text-red-600 dark:hover:text-red-400">
+                              <Trash2 size={16} />
+                            </IconButton>
+                          </>
+                        )}
+                      </ReminderCard>
+                    ))}
+                  </section>
+                );
+              })}
+            </>
+          )}
+
+          <Notice tone="info" className="flex items-start gap-3">
+            <Mail size={18} className="mt-0.5 shrink-0" />
+            <span>
+              Expiry reminders appear 90 days before a document expires.{" "}
+              {user?.preferences?.reminderEmails
+                ? "You'll also get an email 60, 30 and 7 days before."
+                : "Reminder emails are turned off."}{" "}
+              <Link to="/settings#notifications" className="font-semibold underline underline-offset-2">Change email settings</Link>
+            </span>
+          </Notice>
+        </>
+      )}
+
+      {adding && <AddReminder initialTitle={params.get("title") || ""} onClose={closeAdd} onAdded={() => { closeAdd(); reload(); }} />}
     </div>
+  );
+}
+
+function AddReminder({ initialTitle, onClose, onAdded }) {
+  const { busy, error, run } = useAction();
+  const [date, setDate] = useState("");
+  const submit = (event) => {
+    event.preventDefault();
+    const { title, group } = Object.fromEntries(new FormData(event.currentTarget));
+    run(async () => {
+      await api.post("/reminders", { title: title.trim(), group, date });
+      toast("Reminder added");
+      onAdded();
+    });
+  };
+  const quick = [["Tomorrow", 1], ["In a week", 7], ["In a month", 30], ["In 3 months", 90]];
+
+  return (
+    <Modal title="New reminder" description="We'll show it here with a countdown until you mark it done." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="What should we remind you about?" name="title" required maxLength={150} defaultValue={initialTitle} placeholder="For example: Renew car insurance" autoFocus />
+        <Field label="Type" name="group" as="select" defaultValue={/renew/i.test(initialTitle) ? "Renewal" : GROUPS[0]}>
+          {GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}
+        </Field>
+        <div>
+          <Field label="Date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {quick.map(([label, days]) => {
+              const value = isoDay(days);
+              return (
+                <button key={label} type="button" onClick={() => setDate(value)} aria-pressed={date === value} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${date === value ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <Notice>{error}</Notice>
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <Button tone="outline" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy}>Add reminder</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
