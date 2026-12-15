@@ -15,6 +15,52 @@ body {
   margin: 0;
   min-width: 320px;
   background: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+}
+
+.dark body {
+  background: #020617;
+}
+
+::selection {
+  background: rgb(99 102 241 / 0.25);
+}
+
+/* Slim scrollbars that match both themes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.5) transparent;
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.animate-page-in { animation: page-in 0.25s ease-out; }
+.animate-fade-in { animation: fade-in 0.2s ease-out; }
+.animate-drawer-in { animation: drawer-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-toast-in { animation: toast-in 0.2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .elder-mode {
@@ -29,8 +75,9 @@ body {
   min-height: 46px;
 }
 
-.elder-mode .rounded-3xl {
-  padding: 1.35rem;
+.elder-mode main p,
+.elder-mode main li {
+  line-height: 1.7;
 }
 
 * {

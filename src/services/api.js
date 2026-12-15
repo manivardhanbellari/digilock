@@ -1,4 +1,5 @@
 import axios from "axios";
+import { askForCode } from "../lib/dialogs";
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
@@ -18,7 +19,7 @@ api.interceptors.response.use(
 
     // Sensitive action with two-step login on: ask for a code, then try again once
     if (data?.code === "CONFIRM_REQUIRED" && !config.confirmed) {
-      const code = window.prompt("Enter the 6-digit code from your authenticator app to continue");
+      const code = await askForCode();
       if (code) {
         await api.post("/auth/confirm", { code });
         return api({ ...config, confirmed: true });

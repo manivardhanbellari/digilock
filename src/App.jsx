@@ -1,38 +1,53 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import DialogHost from "./components/DialogHost";
+import Layout, { PageFallback } from "./components/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { PreferencesProvider } from "./context/PreferencesContext";
-import Layout from "./components/Layout";
-import ProtectedRoute from "./components/ProtectedRoute";
-import DocumentForm, { EditDocument } from "./pages/DocumentForm";
-import Checklists from "./pages/Checklists";
-import Emergency from "./pages/Emergency";
-import { ForgotPassword, ResetPassword, VerifyEmail } from "./pages/EmailLinks";
-import { EmergencyCard, OfflineDocuments, SharedDocument } from "./pages/PublicPages";
-import AddLifeEvent from "./pages/AddLifeEvent";
-import AccessHistory from "./pages/AccessHistory";
-import ConsentRequests from "./pages/ConsentRequests";
-import CreateRequest from "./pages/CreateRequest";
-import Dashboard from "./pages/Dashboard";
-import DocumentDetails from "./pages/DocumentDetails";
-import Documents from "./pages/Documents";
-import DocumentMindmapPage from "./pages/DocumentMindmapPage";
-import FamilyGroup from "./pages/FamilyGroup";
-import Landing from "./pages/Landing";
-import LifeEvents from "./pages/LifeEvents";
-import LifeGraph from "./pages/LifeGraph";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import Reminders from "./pages/Reminders";
-import Settings from "./pages/Settings";
-import ShareDocument from "./pages/ShareDocument";
+
+// Each page loads only when it is first opened, so the first visit is fast.
+const named = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
+const importEmailLinks = () => import("./pages/EmailLinks");
+const importPublicPages = () => import("./pages/PublicPages");
+const importDocumentForm = () => import("./pages/DocumentForm");
+
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const ForgotPassword = named(importEmailLinks, "ForgotPassword");
+const ResetPassword = named(importEmailLinks, "ResetPassword");
+const VerifyEmail = named(importEmailLinks, "VerifyEmail");
+const SharedDocument = named(importPublicPages, "SharedDocument");
+const EmergencyCard = named(importPublicPages, "EmergencyCard");
+const OfflineDocuments = named(importPublicPages, "OfflineDocuments");
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Documents = lazy(() => import("./pages/Documents"));
+const DocumentForm = lazy(importDocumentForm);
+const EditDocument = named(importDocumentForm, "EditDocument");
+const DocumentDetails = lazy(() => import("./pages/DocumentDetails"));
+const Checklists = lazy(() => import("./pages/Checklists"));
+const Emergency = lazy(() => import("./pages/Emergency"));
+const ShareDocument = lazy(() => import("./pages/ShareDocument"));
+const DocumentMindmapPage = lazy(() => import("./pages/DocumentMindmapPage"));
+const ConsentRequests = lazy(() => import("./pages/ConsentRequests"));
+const CreateRequest = lazy(() => import("./pages/CreateRequest"));
+const AccessHistory = lazy(() => import("./pages/AccessHistory"));
+const LifeEvents = lazy(() => import("./pages/LifeEvents"));
+const AddLifeEvent = lazy(() => import("./pages/AddLifeEvent"));
+const FamilyGroup = lazy(() => import("./pages/FamilyGroup"));
+const Reminders = lazy(() => import("./pages/Reminders"));
+const LifeGraph = lazy(() => import("./pages/LifeGraph"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 export default function App() {
   return (
     <PreferencesProvider>
       <AuthProvider>
         <LanguageProvider>
-            <BrowserRouter>
+          <BrowserRouter>
+            <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
@@ -71,7 +86,9 @@ export default function App() {
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-            </BrowserRouter>
+            </Suspense>
+            <DialogHost />
+          </BrowserRouter>
         </LanguageProvider>
       </AuthProvider>
     </PreferencesProvider>

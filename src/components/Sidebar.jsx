@@ -1,75 +1,114 @@
 import {
   Bell,
-  Clock3,
   FileText,
   GitBranch,
   HeartHandshake,
   History,
   Home,
   Landmark,
+  ListChecks,
+  MapPin,
   Settings,
   ShieldCheck,
-  Users,
-  MapPin,
-  ListChecks,
   Siren,
+  Users,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
-const navItems = [
-  { to: "/dashboard", labelKey: "dashboard", icon: Home },
-  { to: "/documents", labelKey: "documents", icon: FileText },
-  { to: "/mindmap", labelKey: "documentMindmap", icon: MapPin },
-  { to: "/checklists", labelKey: "checklists", icon: ListChecks },
-  { to: "/consents", labelKey: "consent", icon: ShieldCheck },
-  { to: "/history", labelKey: "history", icon: History },
-  { to: "/life-events", labelKey: "lifeEvents", icon: HeartHandshake },
-  { to: "/family", labelKey: "family", icon: Users },
-  { to: "/emergency", labelKey: "emergency", icon: Siren },
-  { to: "/reminders", labelKey: "reminders", icon: Bell },
-  { to: "/life-graph", labelKey: "lifeGraph", icon: GitBranch },
-  { to: "/settings", labelKey: "settings", icon: Settings },
+const navGroups = [
+  ["navOverview", [
+    { to: "/dashboard", labelKey: "dashboard", icon: Home },
+    { to: "/reminders", labelKey: "reminders", icon: Bell },
+  ]],
+  ["navVault", [
+    { to: "/documents", labelKey: "documents", icon: FileText },
+    { to: "/mindmap", labelKey: "documentMindmap", icon: MapPin },
+    { to: "/checklists", labelKey: "checklists", icon: ListChecks },
+  ]],
+  ["navSharing", [
+    { to: "/consents", labelKey: "consent", icon: ShieldCheck },
+    { to: "/history", labelKey: "history", icon: History },
+    { to: "/family", labelKey: "family", icon: Users },
+    { to: "/emergency", labelKey: "emergency", icon: Siren },
+  ]],
+  ["navLife", [
+    { to: "/life-events", labelKey: "lifeEvents", icon: HeartHandshake },
+    { to: "/life-graph", labelKey: "lifeGraph", icon: GitBranch },
+  ]],
 ];
 
-export default function Sidebar() {
+export function Logo({ compact = false }) {
   const { t } = useLanguage();
-
   return (
-    <aside className="hidden h-screen w-72 shrink-0 overflow-y-auto border-r border-slate-200 bg-white/90 p-5 backdrop-blur lg:sticky lg:top-0 lg:block dark:border-slate-800 dark:bg-slate-950/90">
-      <div className="flex items-center gap-3 px-2">
-        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-emerald-500 text-white">
-          <Landmark size={22} />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-950 dark:text-white">{t("appName")}</h1>
+    <Link to="/dashboard" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/30">
+      <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-white shadow-md shadow-indigo-600/20">
+        <Landmark size={20} />
+      </div>
+      {!compact && (
+        <div className="leading-tight">
+          <p className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">{t("appName")}</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">{t("appSubtitle")}</p>
         </div>
-      </div>
-      <nav className="mt-6 space-y-1">
-        {navItems.map(({ to, labelKey, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium transition ${
-                isActive
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-900"
-              }`
-            }
-          >
-            <Icon size={18} />
-            {t(labelKey)}
-          </NavLink>
+      )}
+    </Link>
+  );
+}
+
+const linkClass = ({ isActive }) =>
+  `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+    isActive
+      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200"
+      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
+  }`;
+
+/** Navigation contents, shared by the desktop sidebar and the mobile drawer. */
+export function SidebarContent({ onNavigate }) {
+  const { t } = useLanguage();
+  const { user } = useAuth();
+  const initials = (user?.name || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-2"><Logo /></div>
+      <nav className="mt-8 flex-1 space-y-6" aria-label="Main">
+        {navGroups.map(([groupKey, items]) => (
+          <div key={groupKey}>
+            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{t(groupKey)}</p>
+            <div className="space-y-0.5">
+              {items.map(({ to, labelKey, icon: Icon }) => (
+                <NavLink key={to} to={to} className={linkClass} onClick={onNavigate}>
+                  {({ isActive }) => (
+                    <>
+                      <Icon size={18} className={isActive ? "text-indigo-600 dark:text-indigo-300" : "text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200"} />
+                      {t(labelKey)}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
-      <div className="mt-8 rounded-3xl bg-gradient-to-br from-indigo-50 to-emerald-50 p-4 dark:from-indigo-950 dark:to-emerald-950">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-          <Clock3 size={17} /> {t("privacyPulse")}
-        </div>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t("privacyPulseText")}</p>
+      <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
+        <NavLink to="/settings" className={linkClass} onClick={onNavigate}>
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-xs font-bold text-white">{initials}</div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-slate-900 dark:text-white">{user?.name}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{t("settings")}</p>
+          </div>
+          <Settings size={16} className="text-slate-400" />
+        </NavLink>
       </div>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <aside className="hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-4 py-6 lg:sticky lg:top-0 lg:block dark:border-slate-800 dark:bg-slate-950">
+      <SidebarContent />
     </aside>
   );
 }
