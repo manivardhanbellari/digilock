@@ -11,7 +11,7 @@ import { emailLimiter } from "../middleware/rateLimit.js";
 import { ConsentRequest, EmergencyContact, FamilyLink, ROLES, Share, User } from "../models/index.js";
 
 const router = express.Router();
-router.use(requireAuth);
+router.use(["/requests", "/family", "/emergency"], requireAuth);
 
 const namesById = async (ids) => {
   const users = await User.find({ _id: { $in: ids } }).select("name email");

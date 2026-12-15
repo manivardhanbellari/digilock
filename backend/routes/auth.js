@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import express from "express";
 import { env } from "../config/env.js";
 import { decryptJson, hashToken, randomToken } from "../lib/crypto.js";
@@ -25,6 +26,9 @@ export function newPassword(value) {
   if (Buffer.byteLength(value) > 72) fail(400, "Password is too long (maximum 72 bytes)");
   return value;
 }
+
+// Compared when no account matches, so a login takes as long either way
+const DUMMY_HASH = bcrypt.hashSync("no account has this password", 10);
 
 const deviceHash = (req) => hashToken(req.headers["user-agent"] || "unknown");
 
@@ -78,7 +82,11 @@ router.post("/login", loginLimiter, handle(async (req, res) => {
   const address = email(req.body.email);
   text(req.body.password, "Password", { max: 1000 });
   const user = await User.findOne({ email: address }).select("+password");
-  if (!user || !(await user.comparePassword(req.body.password))) fail(401, "Invalid email or password");
+  if (!user) {
+    await bcrypt.compare(req.body.password, DUMMY_HASH);
+    fail(401, "Invalid email or password");
+  }
+  if (!(await user.comparePassword(req.body.password))) fail(401, "Invalid email or password");
 
   if (user.twoFactor.enabled) {
     if (!req.body.code) return res.json({ twoFactorRequired: true });

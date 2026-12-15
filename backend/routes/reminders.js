@@ -10,7 +10,7 @@ import { toPublicLifeEvent } from "./lifeEvents.js";
 export const GROUPS = ["Renewal", "Correction", "Application Deadline", "Child Vaccination", "Personal Event"];
 const SHOW_WITHIN_DAYS = 90;
 const router = express.Router();
-router.use(requireAuth);
+router.use(["/reminders", "/search"], requireAuth);
 
 const status = (days) => (days < 0 ? "Overdue" : days <= 7 ? "Urgent" : "Upcoming");
 const toPublicReminder = (r) => ({ id: r._id, title: r.title, group: r.group, date: r.date, status: r.done ? "Completed" : status(daysUntil(r.date)), automatic: false });

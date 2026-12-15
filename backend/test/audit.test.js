@@ -166,3 +166,28 @@ test("export adds a file kept by several versions only once", async () => {
   const entries = zip.toString("latin1").split("PK\x01\x02").length - 1; // central directory records
   assert.equal(entries, 2, "data.json and one file");
 });
+
+test("unknown API paths get 404 whether or not you're logged in", async () => {
+  const guest = client();
+  assert.equal((await guest("GET", "/no-such-thing")).status, 404);
+  assert.equal((await guest("GET", "/reminders")).status, 401);
+  assert.equal((await guest("GET", "/family")).status, 401);
+  const user = await newUser("pathfinder");
+  assert.equal((await user("GET", "/no-such-thing")).status, 404);
+  assert.equal((await user("GET", "/reminders")).status, 200);
+});
+
+test("logging in to an unknown email still checks a password hash", async () => {
+  const bcrypt = (await import("bcryptjs")).default;
+  const original = bcrypt.compare;
+  let compared = 0;
+  bcrypt.compare = (...args) => { compared++; return original(...args); };
+  try {
+    const res = await client()("POST", "/auth/login", { email: "nobody@audit.test", password: "whatever-123" });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error, "Invalid email or password");
+    assert.equal(compared, 1);
+  } finally {
+    bcrypt.compare = original;
+  }
+});
