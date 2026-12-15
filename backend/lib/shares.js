@@ -21,6 +21,8 @@ export async function createShare(req, { recipient, purpose, minutes }) {
 
   const available = Object.keys(documentFields(doc));
   if (!Array.isArray(fields) || !fields.every((field) => available.includes(field))) fail(400, "Please choose valid fields");
+  // Anything but true or false, such as "true", would pass the checks here and then be saved as false
+  if (includeFile !== undefined && typeof includeFile !== "boolean") fail(400, "Please choose whether to share the file");
   if (includeFile && !doc.file?.id) fail(400, "This document has no file");
   if (!fields.length && !includeFile) fail(400, "Choose at least one field to share");
 

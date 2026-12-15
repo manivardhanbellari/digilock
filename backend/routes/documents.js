@@ -6,7 +6,7 @@ import { detectFileType, readFile, receiveUpload, sendFile, storeFile } from "..
 import { fail, findOr404, handle, text } from "../lib/http.js";
 import { requireAuth, requireRecentConfirmation } from "../middleware/auth.js";
 import { aiLimiter } from "../middleware/rateLimit.js";
-import { Document, DocumentFile, Share } from "../models/index.js";
+import { Document, DocumentFile, LifeEvent, Share } from "../models/index.js";
 
 const MAX_VERSIONS = 20;
 const router = express.Router();
@@ -39,6 +39,13 @@ function requireAiConsent(req) {
 router.get("/", handle(async (req, res) => {
   const { ownerId, role } = await resolveOwner(req, "view");
   const docs = await Document.find({ userId: ownerId }).sort({ createdAt: -1 });
+  // The list holds every document's details, so family and emergency viewing is logged too
+  if (role !== "owner") {
+    await logAccess(req, {
+      ownerId, documentTitle: "All documents", viewer: `${req.user.name} (${req.user.email})`,
+      purpose: "Family or emergency access", action: "Viewed document list",
+    });
+  }
   res.json({ documents: docs.map((doc) => toPublicDocument(doc, role)) });
 }));
 
@@ -113,6 +120,8 @@ router.delete("/:id", load("manage"), requireRecentConfirmation, handle(async (r
   // Remove files first: if the last step fails, the user can simply retry
   const files = [doc, ...doc.versions].map(({ file }) => file?.id).filter(Boolean);
   await DocumentFile.deleteMany({ _id: { $in: files } });
+  // Otherwise life events keep a link to it and can't be saved again
+  await LifeEvent.updateMany({ userId: doc.userId, documentIds: doc._id }, { $pull: { documentIds: doc._id } });
   await doc.deleteOne();
   res.status(204).end();
 }));

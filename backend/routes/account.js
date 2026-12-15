@@ -113,9 +113,13 @@ router.get("/export", requireRecentConfirmation, handle(async (req, res) => {
     { name: "data.json" },
   );
   try {
+    // Versions saved without a new file share the current file, so add each file once
+    const added = new Set();
     for (const doc of documents) {
       for (const { file } of [doc, ...doc.versions]) {
-        if (file?.id) zip.append(await readFile(file), { name: `files/${file.id}-${safeName(file.name)}` });
+        if (!file?.id || added.has(String(file.id))) continue;
+        added.add(String(file.id));
+        zip.append(await readFile(file), { name: `files/${file.id}-${safeName(file.name)}` });
       }
     }
     await zip.finalize();
