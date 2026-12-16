@@ -8,8 +8,13 @@ import {
   ActionTile, CardLink, CheckRow, DateLeaf, IconTile, ListRow, MiniEmpty, SectionCard,
 } from "../components/dashboard/DashboardWidgets";
 import VaultChart from "../components/dashboard/VaultChart";
+import ForYou from "../components/personalization/ForYou";
+import GoalRings from "../components/personalization/GoalRings";
+import PersonalHero from "../components/personalization/PersonalHero";
+import SetupCard from "../components/personalization/SetupCard";
+import { useProfile } from "../components/personalization/useProfile";
 import StatCard from "../components/StatCard";
-import { buttonClass, Card, formatDate, formatTime, PageHeader, statusTone } from "../components/ui";
+import { buttonClass, Card, formatDate, formatTime, statusTone } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useDocuments } from "../hooks/useDocuments";
@@ -29,11 +34,6 @@ const timeAgo = (value) => {
   return days < 7 ? `${days} day${days === 1 ? "" : "s"} ago` : formatTime(value);
 };
 
-const greeting = () => {
-  const hour = new Date().getHours();
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-};
-
 // Value shown in a stat card: a placeholder while loading, a dash on error
 const statValue = (source, value) =>
   source.loading ? <span className="inline-block h-8 w-12 animate-pulse rounded-lg bg-slate-200/80 align-middle dark:bg-slate-800" aria-label="Loading" /> : source.error ? "–" : value;
@@ -50,6 +50,8 @@ export default function Dashboard() {
   const emergency = useLoad("/emergency");
   const events = useLoad("/life-events");
   const health = useLoad("/health");
+  const personal = useLoad("/profile/recommendations");
+  const me = useProfile();
 
   const { documents } = docs;
   const firstName = user?.name?.split(" ")[0] || "";
@@ -113,15 +115,23 @@ export default function Dashboard() {
   const securityDone = security ? security.filter((item) => item.done).length : 0;
   const aiAvailable = health.data?.ai;
 
+  // Quick actions most useful for this person come first
+  const quickActions = [
+    { to: "/documents/add", icon: FilePlus2, tone: "indigo", label: t("addDocument"), weight: 10 },
+    { to: "/checklists", icon: ListChecks, tone: "purple", label: "Checklists", weight: me.profile?.goals.length ? 9 : 3 },
+    { to: "/family", icon: UserPlus, tone: "pink", label: t("addFamilyMember"), weight: me.hasFamily ? 8 : 2 },
+    { to: "/reminders", icon: BellPlus, tone: "amber", label: "Add a reminder", weight: me.profile?.lifeStage === "retired" ? 8 : 5 },
+    { to: "/requests/new", icon: Send, tone: "blue", label: "Request a document", weight: ["working", "self_employed"].includes(me.profile?.lifeStage) ? 6 : 4 },
+    { to: "/life-events/add", icon: CalendarPlus, tone: "emerald", label: "Add life event", weight: 4 },
+  ].sort((a, b) => b.weight - a.weight);
+  // Documents they said they have but haven't uploaded, to start an empty vault
+  const starters = (personal.data?.recommendations || []).filter((item) => item.kind === "upload" || item.kind === "missing").slice(0, 3);
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={firstName ? t("welcomeBack", { name: firstName }).replace(/!$/, "") : greeting()}
-        description={`${greeting()}. ${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} - here's what's happening in your vault.`}
-      >
-        <Link to="/requests/new" className={buttonClass("outline")}><Send size={16} /> Request a document</Link>
-        <Link to="/documents/add" className={buttonClass()}><FilePlus2 size={16} /> {t("addDocument")}</Link>
-      </PageHeader>
+      <PersonalHero name={firstName} phrase={me.phrase} personal={personal} addLabel={t("addDocument")} />
+
+      {personal.data && !personal.data.completed && <SetupCard />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard title="Documents" value={statValue(docs, documents.length)} hint={docs.error ? "Couldn't load" : `${new Set(documents.map((doc) => doc.category)).size} categories`} icon={FileText} tone="indigo" to="/documents" />
@@ -147,6 +157,8 @@ export default function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <ForYou source={personal} />
+          <GoalRings source={personal} />
           <SectionCard
             title="Needs your attention"
             description="Expired documents, due reminders and requests waiting for you"
@@ -175,8 +187,14 @@ export default function Dashboard() {
               <MiniEmpty
                 icon={FileText}
                 title="Your vault is empty"
-                description="Add your first document, such as an ID card or passport. It's encrypted before it is stored."
-                action={<Link to="/documents/add" className={buttonClass("primary", "sm")}><FilePlus2 size={15} /> {t("addDocument")}</Link>}
+                description={starters.length ? "Start with the documents you told us you have. Each one is encrypted before it is stored." : "Add your first document, such as an ID card or passport. It's encrypted before it is stored."}
+                action={
+                  starters.length ? (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {starters.map((item) => <Link key={item.id} to={item.action.to} className={buttonClass("soft", "sm")}><FilePlus2 size={15} /> {item.title.replace(/^Add (your )?/, "")}</Link>)}
+                    </div>
+                  ) : <Link to="/documents/add" className={buttonClass("primary", "sm")}><FilePlus2 size={15} /> {t("addDocument")}</Link>
+                }
               />
             }
           >
@@ -199,28 +217,26 @@ export default function Dashboard() {
             </ul>
           </SectionCard>
 
-          <SectionCard
-            title="Your vault at a glance"
-            description="What you keep, and when it happened"
-            loading={docs.loading || events.loading}
-            error={docs.error || events.error}
-            onRetry={() => { if (docs.error) docs.reload(); if (events.error) events.reload(); }}
-            isEmpty={documents.length === 0 && (events.data?.events || []).length === 0}
-            empty={<MiniEmpty icon={BarChart3} title="Nothing to chart yet" description="Charts appear once you add documents or life events." />}
-          >
-            <VaultChart documents={documents} events={events.data?.events || []} />
-          </SectionCard>
+          {/* Hidden until there is something to chart */}
+          {(docs.loading || events.loading || documents.length > 0 || (events.data?.events || []).length > 0) && (
+            <SectionCard
+              title="Your vault at a glance"
+              description="What you keep, and when it happened"
+              loading={docs.loading || events.loading}
+              error={docs.error || events.error}
+              onRetry={() => { if (docs.error) docs.reload(); if (events.error) events.reload(); }}
+              isEmpty={documents.length === 0 && (events.data?.events || []).length === 0}
+              empty={<MiniEmpty icon={BarChart3} title="Nothing to chart yet" description="Charts appear once you add documents or life events." />}
+            >
+              <VaultChart documents={documents} events={events.data?.events || []} />
+            </SectionCard>
+          )}
         </div>
 
         <div className="space-y-6">
           <Card title="Quick actions">
             <div className="grid grid-cols-2 gap-3">
-              <ActionTile to="/documents/add" icon={FilePlus2} tone="indigo" label={t("addDocument")} />
-              <ActionTile to="/requests/new" icon={Send} tone="blue" label="Request a document" />
-              <ActionTile to="/reminders" icon={BellPlus} tone="amber" label="Add a reminder" />
-              <ActionTile to="/life-events/add" icon={CalendarPlus} tone="emerald" label="Add life event" />
-              <ActionTile to="/family" icon={UserPlus} tone="pink" label={t("addFamilyMember")} />
-              <ActionTile to="/checklists" icon={ListChecks} tone="purple" label="Checklists" />
+              {quickActions.map((action) => <ActionTile key={action.to} to={action.to} icon={action.icon} tone={action.tone} label={action.label} />)}
             </div>
           </Card>
 

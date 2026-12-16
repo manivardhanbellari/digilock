@@ -14,9 +14,11 @@ export default function Register() {
   const { busy, error, run } = useAction();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [mismatch, setMismatch] = useState(false);
+  const [created, setCreated] = useState(false);
 
   if (loading) return <div className="grid min-h-screen place-items-center bg-white dark:bg-slate-950"><Spinner size={28} /></div>;
-  if (user && !busy) return <Navigate to="/dashboard" replace />;
+  // A new account goes on to the setup questions; someone already logged in goes home
+  if (user && !busy) return <Navigate to={created ? "/onboarding" : "/dashboard"} replace />;
 
   const update = (key) => (event) => {
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -28,7 +30,8 @@ export default function Register() {
     if (form.password !== form.confirm) return setMismatch(true);
     run(async () => {
       await register(form.name.trim(), form.email, form.password);
-      navigate("/dashboard", { replace: true });
+      setCreated(true);
+      navigate("/onboarding", { replace: true });
     });
   };
 

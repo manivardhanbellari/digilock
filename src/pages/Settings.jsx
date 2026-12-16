@@ -1,6 +1,7 @@
-import { AlertTriangle, Bell, Database, MonitorSmartphone, Palette, Settings as SettingsIcon, ShieldCheck, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Database, MonitorSmartphone, Palette, Settings as SettingsIcon, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import PersonalProfileSection from "../components/personalization/PersonalProfileSection";
 import { AppearanceSection, NotificationsSection, ProfileSection } from "../components/settings/AccountSections";
 import { DangerZone, DataSection } from "../components/settings/DataSections";
 import { SecuritySection, SessionsSection } from "../components/settings/SecuritySections";
@@ -9,6 +10,7 @@ import { useLanguage } from "../context/LanguageContext";
 
 const SECTIONS = [
   ["profile", "Profile", UserRound],
+  ["personal", "Personal profile", Sparkles],
   ["appearance", "Appearance & language", Palette],
   ["notifications", "Notifications", Bell],
   ["security", "Security", ShieldCheck],
@@ -75,6 +77,7 @@ export default function Settings() {
         </nav>
         <div className="min-w-0 space-y-6">
           <ProfileSection />
+          <PersonalProfileSection />
           <AppearanceSection />
           <NotificationsSection />
           <SecuritySection onPasswordChanged={() => setSessionsVersion((value) => value + 1)} />
