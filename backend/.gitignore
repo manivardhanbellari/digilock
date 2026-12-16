@@ -5,3 +5,6 @@ node_modules/
 *.log
 dist/
 build/
+
+# Embedded development database (npm run dev)
+.data

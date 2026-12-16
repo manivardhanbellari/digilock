@@ -1,0 +1,43 @@
+# Render Blueprint: Render dashboard > New > Blueprint > pick this repository.
+# Step-by-step guide: docs/DEPLOYMENT.md
+services:
+  - type: web
+    name: diginest
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # "free" sleeps after 15 idle minutes, which also pauses reminder emails.
+    # Use starter or above for real users; it also allows several instances.
+    plan: starter
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # scaling:
+    #   minInstances: 2
+    #   maxInstances: 4
+    #   targetCPUPercent: 70
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: RATE_LIMIT_STORE
+        value: mongo
+      # From MongoDB Atlas: mongodb+srv://user:password@cluster.xxxxx.mongodb.net/diginest
+      - key: MONGODB_URI
+        sync: false
+      # 64 hex characters. Render's generated values are not hex, so make one with
+      #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      # and keep a copy somewhere safe: without it, saved documents can't be read.
+      - key: ENCRYPTION_KEY
+        sync: false
+      # The site's public address, such as https://diginest.onrender.com or your domain
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Optional: real emails, e.g. smtps://user:password@smtp-relay.brevo.com:465
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Optional: turns on Claude features
+      - key: ANTHROPIC_API_KEY
+        sync: false

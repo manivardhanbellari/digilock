@@ -83,6 +83,10 @@ const documentSchema = new Schema(
   { timestamps: true },
 );
 
+// The vault list, newest first, and the hourly expiry check (only documents that expire)
+documentSchema.index({ userId: 1, createdAt: -1 });
+documentSchema.index({ expiryDate: 1 }, { partialFilterExpression: { expiryDate: { $exists: true } } });
+
 // File contents live in their own collection so listing documents stays fast.
 const documentFileSchema = new Schema({ userId: owner, data: { type: Buffer, required: true } });
 
@@ -102,6 +106,7 @@ const shareSchema = new Schema(
   },
   { timestamps: true, suppressReservedKeysWarning: true },
 );
+shareSchema.index({ ownerId: 1, createdAt: -1 });
 
 const accessLogSchema = new Schema(
   {
@@ -119,6 +124,7 @@ const accessLogSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
+accessLogSchema.index({ ownerId: 1, createdAt: -1 });
 
 const consentRequestSchema = new Schema(
   {
@@ -134,6 +140,9 @@ const consentRequestSchema = new Schema(
   },
   { timestamps: true },
 );
+// Received requests (by email) and sent requests (by requester), newest first
+consentRequestSchema.index({ targetEmail: 1, createdAt: -1 });
+consentRequestSchema.index({ requesterId: 1, createdAt: -1 });
 
 const familyLinkSchema = new Schema(
   {
@@ -148,6 +157,8 @@ const familyLinkSchema = new Schema(
   { timestamps: true },
 );
 familyLinkSchema.index({ ownerId: 1, memberEmail: 1 }, { unique: true });
+// Checked on every family member's document request
+familyLinkSchema.index({ memberId: 1, ownerId: 1, status: 1 });
 
 const reminderSchema = new Schema(
   {
@@ -160,6 +171,8 @@ const reminderSchema = new Schema(
   },
   { timestamps: true },
 );
+// The hourly job looks only at reminders that still need an email
+reminderSchema.index({ done: 1, emailed: 1 });
 
 const lifeEventSchema = new Schema({
   userId: owner,
@@ -169,6 +182,7 @@ const lifeEventSchema = new Schema({
   secret: { type: String, required: true }, // encrypted { title, description }
   documentIds: [ObjectId],
 });
+lifeEventSchema.index({ userId: 1, date: 1 });
 
 const emergencyContactSchema = new Schema(
   {

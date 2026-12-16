@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+
+      # The MongoDB binary used by the backend tests (mongodb-memory-server)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+
+      - run: npm ci
+      - run: npm ci --prefix backend
+
+      - name: Lint
+        run: npm run lint
+      - name: Frontend tests
+        run: npm test
+      - name: Backend tests
+        run: npm run test:backend
+        env:
+          MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
+      - name: Build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t diginest:ci .
+      - name: Start it with MongoDB and check health
+        run: |
+          docker network create ci
+          docker run -d --name mongo --network ci mongo:7
+          docker run -d --name app --network ci -p 8080:8080 \
+            -e MONGODB_URI=mongodb://mongo:27017/diginest \
+            -e ENCRYPTION_KEY=$(openssl rand -hex 32) \
+            -e CLIENT_ORIGIN=http://localhost:8080 \
+            -e TRUST_PROXY=0 \
+            diginest:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+      - name: Logs
+        if: always()
+        run: docker logs app || true

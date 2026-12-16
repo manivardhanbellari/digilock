@@ -1,5 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+// Self-hosted fonts. The Indic fonts only download when Hindi or Telugu text is on screen (unicode-range).
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-devanagari";
+import "@fontsource-variable/noto-sans-telugu";
 import "./index.css";
 import App from "./App.jsx";
 

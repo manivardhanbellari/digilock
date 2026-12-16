@@ -1,0 +1,70 @@
+# Runs DigiNest and MongoDB on one machine: http://localhost:8080
+#   1. Put ENCRYPTION_KEY=<64 hex characters> in a file named .env next to this file
+#      (node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+#   2. docker compose up -d --build
+# Data is kept in the "mongo-data" volume. Back it up, and keep ENCRYPTION_KEY somewhere else.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/diginest
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+      # The address people type in the browser. Use https:// once a proxy with TLS is in front.
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8080}
+      # 0 when people connect straight to this port; 1 behind nginx or a hosting proxy
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+  # More instances: `docker compose up --scale app=3` can't give each one port 8080.
+  # Instead remove "ports" from app above, uncomment this nginx service, set
+  # TRUST_PROXY=1, and run `docker compose up -d --scale app=3`. Docker's DNS spreads
+  # requests over the app containers. Rate limits and sessions live in MongoDB, so
+  # every instance agrees.
+  # nginx:
+  #   image: nginx:1.27-alpine
+  #   restart: unless-stopped
+  #   depends_on: [app]
+  #   ports:
+  #     - "8080:80"
+  #   configs:
+  #     - source: nginx
+  #       target: /etc/nginx/conf.d/default.conf
+
+volumes:
+  mongo-data:
+
+# configs:
+#   nginx:
+#     content: |
+#       resolver 127.0.0.11 valid=10s;
+#       server {
+#         listen 80;
+#         client_max_body_size 15m;
+#         location / {
+#           set $$app http://app:8080;
+#           proxy_pass $$app;
+#           proxy_set_header Host $$host;
+#           proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+#           proxy_set_header X-Forwarded-Proto $$scheme;
+#           proxy_set_header X-Request-Id $$request_id;
+#         }
+#       }
