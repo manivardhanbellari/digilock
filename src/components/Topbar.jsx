@@ -43,7 +43,7 @@ export default function Topbar({ onOpenMenu, pendingCount = 0 }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 px-4 py-3 backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/80 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-slate-200/60 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/70 sm:px-6">
       <div className="flex flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
         <button type="button" onClick={onOpenMenu} className={`${controlClass} lg:hidden`} aria-label="Open menu">
           <Menu size={18} />
@@ -68,7 +68,7 @@ export default function Topbar({ onOpenMenu, pendingCount = 0 }) {
             <button
               type="button"
               onClick={() => setShowUserMenu(!showUserMenu)}
-              className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 text-sm font-bold text-white shadow-sm transition hover:opacity-90"
+              className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition hover:-translate-y-px hover:shadow-lg"
               title={user?.name || "User"}
               aria-label={t("openUserMenu")}
               aria-expanded={showUserMenu}
@@ -77,7 +77,7 @@ export default function Topbar({ onOpenMenu, pendingCount = 0 }) {
               {user?.name ? user.name.trim()[0].toUpperCase() : <UserRound size={18} />}
             </button>
             {showUserMenu && (
-              <div className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900" role="menu">
+              <div className="animate-toast-in absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900" role="menu">
                 <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
                   <p className="text-xs text-slate-500 dark:text-slate-400">{t("loggedInAs")}</p>
                   <p className="mt-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{user?.name || "User"}</p>

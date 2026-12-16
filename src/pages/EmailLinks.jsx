@@ -2,6 +2,7 @@ import { CheckCircle2, Eye, EyeOff, MailCheck, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import AuthCard from "../components/AuthCard";
+import SuccessCheck from "../components/motion/SuccessCheck";
 import { Button, buttonClass, Field, formData, inputClass, Notice } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useAction";
@@ -83,10 +84,14 @@ function ResultPanel({ tone, title, children }) {
   const success = tone === "success";
   const Icon = success ? CheckCircle2 : XCircle;
   return (
-    <div role={success ? "status" : "alert"} className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-slate-50 px-6 py-8 text-center dark:border-slate-800 dark:bg-slate-900">
-      <div className={`grid h-14 w-14 place-items-center rounded-2xl ${success ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300" : "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-300"}`}>
-        <Icon size={28} />
-      </div>
+    <div role={success ? "status" : "alert"} className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-slate-50/80 px-6 py-8 text-center animate-page-in dark:border-white/10 dark:bg-white/[0.04]">
+      {success ? (
+        <SuccessCheck size={64} label={title} />
+      ) : (
+        <div className="grid h-14 w-14 animate-pop-in place-items-center rounded-2xl bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-300">
+          <Icon size={28} />
+        </div>
+      )}
       <h2 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">{title}</h2>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{children}</p>
     </div>
@@ -116,8 +121,8 @@ export function ForgotPassword() {
     <AuthCard title="Forgot your password?" description="Enter the email you registered with and we'll send you a link to choose a new one.">
       {sentTo ? (
         <>
-          <div className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-slate-50 px-6 py-8 text-center dark:border-slate-800 dark:bg-slate-900" role="status">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><MailCheck size={28} /></div>
+          <div className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-slate-50/80 px-6 py-8 text-center animate-page-in dark:border-white/10 dark:bg-white/[0.04]" role="status">
+            <div className="grid h-14 w-14 animate-pop-in place-items-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><MailCheck size={28} /></div>
             <h2 className="mt-4 text-lg font-semibold text-slate-950 dark:text-white">Check your inbox</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               If <span className="font-medium text-slate-700 dark:text-slate-200">{sentTo}</span> has an account, a reset link is on its way. It works for 1 hour. Check your spam folder if you don't see it.

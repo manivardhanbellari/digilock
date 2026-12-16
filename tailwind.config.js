@@ -1,3 +1,5 @@
+import defaultTheme from "tailwindcss/defaultTheme";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: "class",
@@ -7,6 +9,10 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        // Inter for Latin text, Noto for Hindi and Telugu, then the system fonts
+        sans: ['"Inter Variable"', "Inter", '"Noto Sans Devanagari Variable"', '"Noto Sans Telugu Variable"', ...defaultTheme.fontFamily.sans],
+      },
       colors: {
         // Emotion-based color palette
         emotion: {

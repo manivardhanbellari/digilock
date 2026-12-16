@@ -1,7 +1,8 @@
 import { ArrowLeft, HardDriveDownload, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthCard from "../components/AuthCard";
+import SuccessCheck from "../components/motion/SuccessCheck";
 import { Button, Field, Notice, Spinner } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useAction";
@@ -25,14 +26,32 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const emailInvalid = emailTouched && email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-  if (loading) return <div className="grid min-h-screen place-items-center bg-white dark:bg-slate-950"><Spinner size={28} /></div>;
-  if (user && !busy) return <Navigate to={returnPath} replace />;
+  // Let the success tick play for a moment before opening the app
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const timer = setTimeout(() => navigate(returnPath, { replace: true }), 700);
+    return () => clearTimeout(timer);
+  }, [signedIn, navigate, returnPath]);
+
+  if (loading) return <div className="grid min-h-screen place-items-center bg-white dark:bg-[#0b1020]"><Spinner size={28} /></div>;
+  if (user && !busy && !signedIn) return <Navigate to={returnPath} replace />;
+
+  if (signedIn) {
+    return (
+      <AuthCard title="You're in" description="Opening your document vault…">
+        <div className="grid place-items-center py-10"><SuccessCheck size={88} label="Logged in" /></div>
+      </AuthCard>
+    );
+  }
 
   const handleSubmit = (event) => {
     event.preventDefault();
     run(async () => {
-      if (await login(email, password, needsCode ? code : undefined)) navigate(returnPath, { replace: true });
+      if (await login(email, password, needsCode ? code : undefined)) setSignedIn(true);
       else setNeedsCode(true);
     });
   };
@@ -77,7 +96,19 @@ export default function Login() {
     <AuthCard title="Welcome back" description="Log in to open your document vault.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Notice>{error || sessionError}</Notice>
-        <Field label="Email" type="email" required autoFocus autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field
+          label="Email"
+          type="email"
+          required
+          autoFocus
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => setEmailTouched(true)}
+          aria-invalid={emailInvalid || undefined}
+          hint={emailInvalid ? <span className="text-red-600 dark:text-red-400">Enter a full email address, like name@example.com.</span> : null}
+        />
         <PasswordField
           label="Password"
           required
@@ -90,7 +121,7 @@ export default function Login() {
       </form>
       <p className="text-center text-sm text-slate-500 dark:text-slate-400">New to DigiNest? <Link className={linkClass} to="/register">Create a free account</Link></p>
       <div className="relative py-2 text-center text-xs uppercase tracking-wide text-slate-400 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-slate-200 dark:before:bg-slate-800">
-        <span className="relative bg-white px-3 dark:bg-slate-950">No internet?</span>
+        <span className="relative bg-white px-3 dark:bg-[#0b1020]">No internet?</span>
       </div>
       <Link to="/offline" className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm transition hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-800 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/30">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><HardDriveDownload size={18} /></span>

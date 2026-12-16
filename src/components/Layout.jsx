@@ -9,6 +9,7 @@ import Sidebar, { SidebarContent } from "./Sidebar";
 import Topbar from "./Topbar";
 import { Button, Spinner } from "./ui";
 import VoiceAssistant from "./VoiceAssistant";
+import Aurora from "./motion/Aurora";
 
 export function PageFallback() {
   return (
@@ -71,7 +72,11 @@ export default function Layout() {
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="flex">
         <Sidebar />
-        <div className="min-w-0 flex-1">
+        <div className="relative isolate min-w-0 flex-1">
+          {/* A faint, slowly moving wash of colour behind the top of the page */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden="true">
+            <Aurora variant="subtle" />
+          </div>
           <Topbar onOpenMenu={() => setMenuOpen(true)} pendingCount={pendingCount} />
           <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8 pb-28 lg:pb-28">
             {!user.emailVerified && !OWN_VERIFY_NOTICE.includes(pathname) && <VerifyEmailBanner />}

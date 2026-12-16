@@ -10,10 +10,10 @@ import { toast } from "../lib/dialogs";
 // ---------------------------------------------------------------------------
 
 export const inputClass =
-  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:hover:border-slate-600 dark:focus:border-indigo-400 aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus:ring-red-500/15 dark:aria-[invalid=true]:border-red-500";
 
 const tones = {
-  primary: "bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 focus-visible:ring-indigo-500/40",
+  primary: "bg-indigo-600 bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-md shadow-indigo-600/25 ring-1 ring-inset ring-white/10 hover:from-indigo-600 hover:to-indigo-700 hover:shadow-lg hover:shadow-indigo-600/30 focus-visible:ring-indigo-500/40",
   soft: "bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-slate-400/40 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
   outline: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:ring-slate-400/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
   ghost: "text-slate-600 hover:bg-slate-100 focus-visible:ring-slate-400/40 dark:text-slate-300 dark:hover:bg-slate-800",
@@ -29,7 +29,7 @@ const sizes = {
 
 /** Class string for a button-styled element (also used on <Link>). */
 export const buttonClass = (tone = "primary", size = "md") =>
-  `inline-flex items-center justify-center font-semibold transition outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${tones[tone]}`;
+  `inline-flex items-center justify-center font-semibold transition duration-200 outline-none active:scale-[0.98] focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${tones[tone]}`;
 
 /** @param {{ tone?: keyof tones, size?: "sm"|"md"|"lg", loading?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>} props */
 export function Button({ tone, size, loading = false, className = "", type = "button", disabled, children, ...props }) {
@@ -63,7 +63,7 @@ export function Field({ label, as: Control = "input", hint, className = "", chil
 
 export function Card({ title, description, action, children, className = "", padded = true }) {
   return (
-    <section className={`rounded-2xl border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${padded ? "p-5 sm:p-6" : ""} ${className}`}>
+    <section className={`rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.08)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-none ${padded ? "p-5 sm:p-6" : ""} ${className}`}>
       {(title || action) && (
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -83,7 +83,7 @@ export function PageHeader({ title, description, icon: Icon, children }) {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
         {Icon && (
-          <div className="hidden h-12 w-12 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 sm:grid dark:bg-indigo-950 dark:text-indigo-300 dark:ring-indigo-900">
+          <div className="hidden h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-50 to-sky-50 text-indigo-600 ring-1 ring-indigo-100 sm:grid dark:from-indigo-500/15 dark:to-sky-500/10 dark:text-indigo-300 dark:ring-indigo-900">
             <Icon size={22} />
           </div>
         )}
@@ -138,7 +138,7 @@ export function Spinner({ size = 20, className = "", label = "Loading" }) {
 
 /** Grey placeholder block shown while content loads. */
 export function Skeleton({ className = "h-4 w-full" }) {
-  return <div className={`animate-pulse rounded-lg bg-slate-200/80 dark:bg-slate-800 ${className}`} aria-hidden="true" />;
+  return <div className={`shimmer rounded-lg bg-slate-200/70 dark:bg-slate-800 ${className}`} aria-hidden="true" />;
 }
 
 /** Placeholder for a list of cards while loading. */
@@ -163,7 +163,7 @@ export function EmptyState({ icon: Icon, title, description, action, className =
   return (
     <div className={`flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/40 ${className}`}>
       {Icon && (
-        <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+        <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-50 to-sky-50 text-indigo-500 ring-1 ring-indigo-100 dark:from-indigo-500/15 dark:to-sky-500/10 dark:text-indigo-300 dark:ring-white/10">
           <Icon size={26} />
         </div>
       )}
@@ -216,7 +216,7 @@ export function Modal({ title, description, onClose, children, size = "md" }) {
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => event.target === ref.current && onClose()}
       aria-label={title}
-      className={`m-auto max-h-[90vh] w-[calc(100%-2rem)] ${widths[size]} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100`}
+      className={`animate-dialog m-auto max-h-[90vh] w-[calc(100%-2rem)] ${widths[size]} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100`}
     >
       <div className="p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
