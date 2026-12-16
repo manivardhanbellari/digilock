@@ -2,6 +2,7 @@
 import { Check, Copy, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "../lib/dialogs";
+import Photo from "./landing/Photo";
 
 // ---------------------------------------------------------------------------
 // Design tokens. Pages should build on these instead of inventing new styles.
@@ -159,10 +160,26 @@ export function SkeletonList({ rows = 3 }) {
 }
 
 /** Rich empty state with an optional icon and call to action. */
-export function EmptyState({ icon: Icon, title, description, action, className = "" }) {
+/** `image` (optional): a photo name from public/images, or up to three names shown as an avatar group. */
+export function EmptyState({ icon: Icon, image, title, description, action, className = "" }) {
+  const images = image ? [].concat(image).slice(0, 3) : [];
+  const big = images.length === 1;
   return (
     <div className={`flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/40 ${className}`}>
-      {Icon && (
+      {images.length > 0 ? (
+        <div className="relative mb-5 flex" aria-hidden="true">
+          {images.map((name, i) => (
+            <span key={name} className={`${big ? "h-24 w-24" : "h-16 w-16"} ${i ? "-ml-4" : ""} overflow-hidden rounded-full bg-slate-100 shadow-md ring-4 ring-white dark:bg-slate-800 dark:ring-slate-900`}>
+              <Photo name={name} alt="" sizes="96px" />
+            </span>
+          ))}
+          {Icon && (
+            <span className="absolute -bottom-1 -right-2 grid h-9 w-9 place-items-center rounded-full bg-indigo-600 text-white shadow-md ring-4 ring-white dark:ring-slate-900">
+              <Icon size={16} />
+            </span>
+          )}
+        </div>
+      ) : Icon && (
         <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-50 to-sky-50 text-indigo-500 ring-1 ring-indigo-100 dark:from-indigo-500/15 dark:to-sky-500/10 dark:text-indigo-300 dark:ring-white/10">
           <Icon size={26} />
         </div>

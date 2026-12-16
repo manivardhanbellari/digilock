@@ -18,10 +18,21 @@ import { useAuth } from "../context/AuthContext";
 
 const nav = [["#features", "Features"], ["#how-it-works", "How it works"], ["#security", "Security"], ["#faq", "FAQ"]];
 
+// Our own neutral badge style. Never official emblems or logos: they are trademarks and imply endorsement.
 const documentTypes = [
-  [IdCard, "Aadhaar"], [CreditCard, "PAN card"], [Plane, "Passport"], [Car, "Driving licence"], [Vote, "Voter ID"],
-  [Home, "Property papers"], [HeartPulse, "Health insurance"], [GraduationCap, "Degree certificates"], [FileHeart, "Birth certificate"],
-  [FileCheck2, "Vehicle RC"], [Landmark, "Bank and FD papers"], [BadgeCheck, "Ration card"],
+  [IdCard, "Aadhaar", "Identity", "from-orange-400 to-amber-300"], [CreditCard, "PAN card", "Tax", "from-sky-500 to-cyan-400"],
+  [Plane, "Passport", "Travel", "from-indigo-600 to-blue-500"], [Car, "Driving licence", "Transport", "from-teal-500 to-emerald-400"],
+  [Vote, "Voter ID", "Identity", "from-violet-500 to-fuchsia-400"], [Home, "Property papers", "Property", "from-amber-500 to-yellow-400"],
+  [HeartPulse, "Health insurance", "Health", "from-rose-500 to-pink-400"], [GraduationCap, "Degree certificates", "Education", "from-blue-500 to-indigo-400"],
+  [FileHeart, "Birth certificate", "Family", "from-pink-500 to-rose-300"], [FileCheck2, "Vehicle RC", "Transport", "from-emerald-500 to-teal-400"],
+  [Landmark, "Bank and FD papers", "Finance", "from-slate-600 to-slate-400"], [BadgeCheck, "Ration card", "Household", "from-lime-500 to-green-400"],
+];
+
+const moments = [
+  ["new-home", "A couple relaxing on the sofa in their new home", "Buying a home", "PAN, salary slips, ITRs and property papers for the loan, ready in one list."],
+  ["wedding", "A bride and groom in traditional wedding clothes", "Getting married", "IDs, address and age proof, and photos for the marriage registration."],
+  ["newborn", "New parents smiling at their baby", "Welcoming a baby", "Birth certificate, then Aadhaar and vaccinations, with reminders as they grow."],
+  ["retired", "A smiling retired couple outdoors", "Retiring", "Pension order, health cover and bank papers, easy to find and easy to share."],
 ];
 
 const features = [
@@ -189,13 +200,23 @@ export default function Landing() {
         </section>
 
         {/* Document types */}
-        <section aria-label="Documents you can keep" className="relative py-10">
-          <p className="text-center text-sm font-medium text-slate-500 dark:text-slate-400">Made for the documents Indian families keep</p>
-          <div className="group relative mt-6 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-            <ul className="animate-marquee flex w-max gap-3">
-              {[...documentTypes, ...documentTypes].map(([Icon, label], index) => (
-                <li key={index} aria-hidden={index >= documentTypes.length || undefined} className="flex items-center gap-2 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
-                  <Icon size={16} className="text-indigo-500 dark:text-indigo-300" /> {label}
+        <section aria-label="Documents we understand" className="relative py-10">
+          <p className="text-center text-sm font-medium text-slate-500 dark:text-slate-400">Documents we understand, made for what Indian families keep</p>
+          <div className="group relative mt-6 overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+            <ul className="animate-marquee flex w-max gap-4">
+              {[...documentTypes, ...documentTypes].map(([Icon, label, kind, tone], index) => (
+                <li key={index} aria-hidden={index >= documentTypes.length || undefined} className="w-52 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
+                  <div className={`flex h-9 items-center justify-between bg-gradient-to-r px-3 text-white ${tone}`}>
+                    <Icon size={16} aria-hidden="true" />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider opacity-90">{kind}</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 p-3">
+                    <span className="h-8 w-7 shrink-0 rounded bg-slate-100 dark:bg-white/10" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{label}</span>
+                      <span className="mt-1 block h-1.5 w-16 rounded-full bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -277,6 +298,31 @@ export default function Landing() {
                   <h3 className="mt-5 font-semibold text-slate-950 dark:text-white">{title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
                 </div>
+              ))}
+            </Stagger>
+          </div>
+        </section>
+
+        {/* Life moments */}
+        <section aria-labelledby="moments-title" className="py-20 sm:py-28">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Life-event checklists</p>
+              <h2 id="moments-title" className="mt-3 text-balance text-3xl font-bold tracking-tight text-slate-950 sm:text-[2.6rem] sm:leading-[1.15] dark:text-white">Ready for life's big moments</h2>
+              <p className="mt-4 text-pretty text-lg text-slate-600 dark:text-slate-300">Tell DigiNest what's coming up and it shows which papers you have, which are missing and which need renewing.</p>
+            </Reveal>
+            <Stagger step={90} className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {moments.map(([photo, alt, title, text]) => (
+                <article key={title} className="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[1.5rem] shadow-sm ring-1 ring-slate-200/70 sm:aspect-[3/4] dark:ring-white/10">
+                  <div className="absolute inset-0 -z-10">
+                    <Photo name={photo} alt={alt} sizes="(min-width: 1024px) 22vw, (min-width: 640px) 45vw, 90vw" className="transition duration-700 group-hover:scale-105" />
+                  </div>
+                  <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent" />
+                  <div className="p-5 text-white">
+                    <h3 className="text-lg font-semibold">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-200">{text}</p>
+                  </div>
+                </article>
               ))}
             </Stagger>
           </div>

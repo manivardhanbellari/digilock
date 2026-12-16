@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import LoadState from "../components/LoadState";
 import { Avatar, Person, VerifyEmailNotice } from "../components/people/PeopleUi";
+import PhotoBanner from "../components/PhotoBanner";
 import { Badge, Button, buttonClass, Card, EmptyState, Field, formData, inputClass, Modal, Notice, PageHeader } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useAction";
@@ -65,6 +66,9 @@ export default function FamilyGroup() {
       <PageHeader icon={Users} title="Family group" description="Let family members see or manage your documents, and open the documents families have shared with you.">
         <Button onClick={() => setAdding(true)} disabled={!verified}><UserPlus size={18} /> Invite member</Button>
       </PageHeader>
+      <PhotoBanner name="family-hero" alt="Parents with their grown-up children" title="Your family's papers, together">
+        Everyone keeps their own vault. You decide who can see or manage yours.
+      </PhotoBanner>
       <VerifyEmailNotice feature="family groups" />
 
       {loadError || !data ? <LoadState error={loadError} onRetry={reload} /> : (
@@ -96,7 +100,7 @@ export default function FamilyGroup() {
               <Card padded={false}>
                 <ListHeader title="Your family group" description="People who can open your documents." />
                 {data.members.length === 0 ? (
-                  <EmptyState className="m-4 sm:m-6" icon={UserPlus} title="No family members yet" description="Invite someone by email. They accept from their own DigiNest account, and you decide what they can do." action={verified && <Button onClick={() => setAdding(true)}><UserPlus size={16} /> Invite member</Button>} />
+                  <EmptyState className="m-4 sm:m-6" icon={UserPlus} image={["family-selfie", "elders", "couple-phone"]} title="No family members yet" description="Invite someone by email. They accept from their own DigiNest account, and you decide what they can do." action={verified && <Button onClick={() => setAdding(true)}><UserPlus size={16} /> Invite member</Button>} />
                 ) : (
                   <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
                     {data.members.map((member) => (

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import LoadState from "../components/LoadState";
 import { Person, VerifyEmailNotice } from "../components/people/PeopleUi";
 import QrCode from "../components/people/QrCode";
+import PhotoBanner from "../components/PhotoBanner";
 import { Badge, Button, buttonClass, Card, CopyLink, EmptyState, Field, formatTime, formData, Modal, Notice, PageHeader } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useAction } from "../hooks/useAction";
@@ -68,6 +69,9 @@ export default function Emergency() {
   return (
     <div className="space-y-6">
       <PageHeader icon={Siren} title="Emergency access" description="Choose trusted people who can reach your documents if something happens to you, and keep an emergency card ready for first responders." />
+      <PhotoBanner name="elders" alt="An elderly couple smiling together" position="50% 30%" title="Peace of mind for the people who matter">
+        Trusted contacts can ask for your documents in an emergency, and you always get time to say no.
+      </PhotoBanner>
       <VerifyEmailNotice feature="emergency contacts" />
 
       {loadError || !data ? <LoadState error={loadError} onRetry={reload} /> : (
@@ -91,7 +95,7 @@ export default function Emergency() {
             <div className="space-y-6">
               <Card title="Your emergency contacts" description="They can ask for access. You get a waiting period to refuse." action={<Button size="sm" onClick={() => setAdding(true)} disabled={!verified}><UserPlus size={15} /> Add</Button>}>
                 {data.contacts.length === 0 ? (
-                  <EmptyState icon={UserPlus} title="No emergency contacts" description="Add someone you trust. If they ever need your documents, they ask from their own account and you have time to refuse." action={verified && <Button onClick={() => setAdding(true)}><UserPlus size={16} /> Add contact</Button>} />
+                  <EmptyState icon={UserPlus} image="family-call" title="No emergency contacts" description="Add someone you trust. If they ever need your documents, they ask from their own account and you have time to refuse." action={verified && <Button onClick={() => setAdding(true)}><UserPlus size={16} /> Add contact</Button>} />
                 ) : (
                   <ul className="-mx-5 divide-y divide-slate-100 border-t border-slate-100 sm:-mx-6 dark:divide-slate-800 dark:border-slate-800">
                     {data.contacts.map((contact) => (

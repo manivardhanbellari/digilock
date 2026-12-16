@@ -129,7 +129,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <PersonalHero name={firstName} phrase={me.phrase} personal={personal} addLabel={t("addDocument")} />
+      <PersonalHero name={firstName} phrase={me.phrase} personal={personal} profile={me.profile} addLabel={t("addDocument")} />
 
       {personal.data && !personal.data.completed && <SetupCard />}
 

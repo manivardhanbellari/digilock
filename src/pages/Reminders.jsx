@@ -84,8 +84,9 @@ export default function Reminders() {
           {reminders.length === 0 ? (
             <EmptyState
               icon={BellRing}
+              image="doctor"
               title="Nothing to remember right now"
-              description="Documents that expire within 90 days show up here on their own. You can also add a reminder for anything else."
+              description="Documents that expire within 90 days show up here on their own. You can also add a reminder for anything else, like a health check-up or a vaccination."
               action={<Button onClick={openAdd}><Plus size={16} /> Add a reminder</Button>}
             />
           ) : (

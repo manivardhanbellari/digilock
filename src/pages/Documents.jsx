@@ -192,6 +192,7 @@ export default function Documents() {
           {documents.length === 0 ? (
             <EmptyState
               icon={FolderOpen}
+              image={owner ? undefined : "papers-home"}
               title={owner ? "No documents here yet" : "Your vault is empty"}
               description={owner ? "This person hasn't added any documents yet." : "Add your first document. You can attach a scan or photo, and everything is encrypted before it's saved."}
               action={canAdd(role) && <Link to={addLink} className={buttonClass()}><Plus size={18} /> Add document</Link>}

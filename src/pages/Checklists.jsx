@@ -1,5 +1,6 @@
-import { AlertTriangle, BellPlus, CheckCircle2, CircleDashed, ClipboardCheck, Clock, ExternalLink, ListTodo, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, BellPlus, CheckCircle2, CircleDashed, ClipboardCheck, Clock, ExternalLink, Flower2, ListTodo, Plus, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import Photo from "../components/landing/Photo";
 import LoadState from "../components/LoadState";
 import ProgressBar from "../components/personalization/ProgressBar";
 import ProgressRing from "../components/personalization/ProgressRing";
@@ -13,6 +14,49 @@ const states = {
   missing: { icon: CircleDashed, color: "text-slate-400 dark:text-slate-500", badge: ["Missing", "slate"] },
   step: { icon: ListTodo, color: "text-indigo-500 dark:text-indigo-300", badge: null },
 };
+
+// Photo for each situation. Bereavement deliberately has none: a calm plain header instead.
+const PHOTOS = {
+  passport: ["traveller", "A traveller with luggage at an airport", "50% 30%"],
+  home_loan: ["new-home", "A couple relaxing on the sofa in their new home"],
+  property_purchase: ["couple-paperwork", "A couple going through paperwork at home"],
+  marriage: ["wedding", "A bride and groom in traditional wedding clothes", "50% 30%"],
+  newborn: ["newborn", "New parents smiling at their baby"],
+  vehicle_purchase: ["family-car", "A family smiling in their car"],
+  driving_licence: ["family-car", "A family smiling in their car"],
+  job_change: ["professional", "A young woman smiling at her laptop", "50% 35%"],
+  retirement: ["retired", "A smiling retired couple outdoors"],
+  education_abroad: ["graduate", "A graduate holding her certificate", "50% 25%"],
+  college_admission: ["graduate", "A graduate holding her certificate", "50% 25%"],
+  school_admission: ["family-selfie", "A family taking a selfie together"],
+};
+
+function SituationHeader({ list, percent }) {
+  const photo = PHOTOS[list.slug];
+  return (
+    <div className={`relative overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200/70 dark:ring-white/10 ${photo ? "h-44 sm:h-52" : "bg-gradient-to-br from-slate-100 via-indigo-50 to-sky-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950"}`}>
+      {photo && (
+        <>
+          <Photo name={photo[0]} alt={photo[1]} position={photo[2]} sizes="(min-width: 1024px) 60vw, 100vw" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent sm:bg-gradient-to-r sm:from-slate-950/85 sm:via-slate-950/45" />
+        </>
+      )}
+      <div className={`${photo ? "absolute inset-x-0 bottom-0 text-white" : "relative text-slate-900 dark:text-white"} flex items-end justify-between gap-4 p-5 sm:p-6`}>
+        <div className="min-w-0">
+          {!photo && <Flower2 size={22} className="mb-3 text-indigo-400 dark:text-indigo-300" aria-hidden="true" />}
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold sm:text-2xl">
+            {list.title}
+            {list.forYou && <Badge tone="indigo" icon={Sparkles}>Your plan</Badge>}
+          </h2>
+          <p className={`mt-1 max-w-lg text-sm ${photo ? "text-slate-200" : "text-slate-600 dark:text-slate-300"}`}>{list.summary}</p>
+        </div>
+        <div className={`shrink-0 rounded-full ${photo ? "bg-white/90 p-1 shadow-lg dark:bg-slate-900/90" : ""}`}>
+          <ProgressRing percent={percent} size={56} label={`${percent}% ready`} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const remindLink = (title) => `/reminders?new=1&title=${encodeURIComponent(title)}`;
 
@@ -79,7 +123,12 @@ export default function Checklists() {
         }`}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-slate-900 dark:text-white">{list.title}</span>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2 ring-white dark:bg-slate-800 dark:ring-slate-900">
+              {PHOTOS[list.slug] ? <Photo name={PHOTOS[list.slug][0]} alt="" sizes="32px" position={PHOTOS[list.slug][2]} /> : <Flower2 size={16} className="m-2 text-slate-400" aria-hidden="true" />}
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-white">{list.title}</span>
+          </span>
           {list.progress.percent === 100 && <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />}
         </span>
         <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{list.progress.ready} of {list.progress.total} ready</span>
@@ -107,11 +156,8 @@ export default function Checklists() {
         </nav>
 
         <div className="space-y-4">
-          <Card
-            title={<span className="flex flex-wrap items-center gap-2">{current.title}{current.forYou && <Badge tone="indigo" icon={Sparkles}>Your plan</Badge>}</span>}
-            description={current.summary}
-            action={<ProgressRing percent={percent} size={56} label={`${percent}% ready`} />}
-          >
+          <SituationHeader key={current.slug} list={current} percent={percent} />
+          <Card title="Documents you need">
             <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
               {percent === 100 ? "You have every document on this list." : `${ready} of ${total} documents ready · ${missing} missing${expired ? ` · ${expired} expired` : ""}`}
             </p>

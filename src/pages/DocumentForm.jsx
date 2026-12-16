@@ -6,6 +6,7 @@ import { CATEGORIES, formatBytes } from "../components/documents/categories";
 import MotionStyles from "../components/documents/MotionStyles";
 import { scannedClass } from "../components/documents/scan";
 import { ScanBadge, ScanReview } from "../components/documents/ScanReview";
+import ScanTips from "../components/documents/ScanTips";
 import DocumentNotFound from "../components/DocumentNotFound";
 import LoadState from "../components/LoadState";
 import { Button, buttonClass, Card, Field, IconButton, inputClass, Notice, PageHeader } from "../components/ui";
@@ -241,11 +242,12 @@ export default function DocumentForm({ document }) {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card title="Scan or photo" description={`Optional. PDF, JPG, PNG or WebP, up to ${MAX_FILE_MB} MB.`}>
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_15rem]">
           <div
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={drop}
-            className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? "dn-pulse border-indigo-400 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-950/60" : "border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-950/40"}`}
+            className={`order-2 flex flex-col justify-center rounded-2xl border-2 border-dashed p-6 text-center transition md:order-none ${dragging ? "dn-pulse border-indigo-400 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-950/60" : "border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-950/40"}`}
           >
             {currentFile ? (
               <SelectedFile file={file} saved={!file && document?.file} onRemove={file && removeFile} scanning={scan?.status === "reading"} />
@@ -267,6 +269,8 @@ export default function DocumentForm({ document }) {
               ))}
             </div>
             {document?.file && file && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">The current file ({document.file.name}) moves to version history.</p>}
+          </div>
+          <ScanTips />
           </div>
           <Notice className="mt-3">{fileError}</Notice>
 

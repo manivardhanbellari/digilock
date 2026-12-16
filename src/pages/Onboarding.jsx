@@ -1,6 +1,7 @@
 import { Accessibility, ArrowLeft, ArrowRight, Check, Lock, Plus, Trash2, User, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import Photo from "../components/landing/Photo";
 import LoadState from "../components/LoadState";
 import { documentIcons } from "../components/personalization/icons";
 import { Button, inputClass, Notice } from "../components/ui";
@@ -13,11 +14,11 @@ import { toast } from "../lib/dialogs";
 import { api } from "../services/api";
 
 const STEPS = [
-  { id: "welcome", title: "Make it comfortable", description: "Choose your language and text size. You can change these any time." },
-  { id: "about", title: "Tell us about you", description: "So we can suggest the right documents and reminders." },
-  { id: "household", title: "Your household", description: "We'll suggest documents for the people you look after." },
-  { id: "goals", title: "Anything coming up?", description: "Pick what you're planning. We'll build a checklist for each one." },
-  { id: "documents", title: "Which of these do you have?", description: "Tick the ones you have, even if they're not uploaded yet. We'll help you add them." },
+  { id: "welcome", title: "Make it comfortable", description: "Choose your language and text size. You can change these any time.", photo: ["family-call", "A son showing his parents something on his phone", "Set it up so everyone at home can use it, in their own language."] },
+  { id: "about", title: "Tell us about you", description: "So we can suggest the right documents and reminders.", photo: ["papers-home", "A young woman sorting papers at home", "Every stage of life comes with its own paperwork."] },
+  { id: "household", title: "Your household", description: "We'll suggest documents for the people you look after.", photo: ["family-hero", "Parents with their grown-up children", "Keep your family's documents together, with you in control."] },
+  { id: "goals", title: "Anything coming up?", description: "Pick what you're planning. We'll build a checklist for each one.", photo: ["new-home", "A couple relaxing in their new home", "A new home, a wedding, a baby: be ready for the paperwork."] },
+  { id: "documents", title: "Which of these do you have?", description: "Tick the ones you have, even if they're not uploaded yet. We'll help you add them.", photo: ["scan-phone", "Photographing a document with a phone", "Adding one takes a minute: snap a photo and we read the details."] },
 ];
 const thisYear = new Date().getFullYear();
 
@@ -107,7 +108,7 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-6 sm:py-10 dark:bg-slate-950">
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl lg:max-w-5xl">
         <div className="mb-6 flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300"><Lock size={15} aria-hidden="true" /> DigiNest setup</p>
           <button type="button" onClick={() => navigate("/dashboard")} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-white hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white">
@@ -115,6 +116,8 @@ export default function Onboarding() {
           </button>
         </div>
 
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8">
+        <div>
         <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
           <span>Step {step + 1} of {STEPS.length}</span>
           <span>{percent}%</span>
@@ -287,6 +290,15 @@ export default function Onboarding() {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Your answers are encrypted and only used to personalise your vault.</p>
+        </div>
+        <figure key={current.id} className="animate-page-in sticky top-8 mt-6 hidden overflow-hidden rounded-2xl shadow-lg ring-1 ring-slate-200/70 lg:block dark:ring-white/10">
+          <div className="aspect-[4/5]">
+            <Photo name={current.photo[0]} alt={current.photo[1]} sizes="288px" />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-transparent" />
+          <figcaption className="absolute inset-x-0 bottom-0 p-5 text-sm font-medium leading-snug text-white">{current.photo[2]}</figcaption>
+        </figure>
+        </div>
       </div>
     </div>
   );

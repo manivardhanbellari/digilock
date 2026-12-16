@@ -11,6 +11,7 @@ import AssistantCards from "./Cards";
 import Markdown from "./Markdown";
 import { useAssistantChat } from "./useAssistantChat";
 import { useSpeech } from "./useSpeech";
+import Photo from "../landing/Photo";
 
 const ENGINE_LABEL = { claude: "Answered by Claude (AI)", local: "Answered on DigiNest's server", device: "Done on this device" };
 
@@ -143,6 +144,16 @@ export default function ChatView({ loadId = null, onConversation, onNavigate, au
                   <Chip key={item} onClick={() => submit(item)} disabled={chat.busy}>{item}</Chip>
                 ))}
               </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+              <div className="flex shrink-0" aria-hidden="true">
+                {["woman-phone", "elders", "man-phone"].map((name, i) => (
+                  <span key={name} className={`h-8 w-8 overflow-hidden rounded-full ring-2 ring-white dark:ring-slate-900 ${i ? "-ml-2.5" : ""}`}>
+                    <Photo name={name} alt="" sizes="32px" position="50% 25%" />
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Families ask me what to bring for a passport, a home loan or school admission. Your answers stay private to you.</p>
             </div>
           </div>
         )}

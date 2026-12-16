@@ -68,6 +68,7 @@ export default function LifeEvents() {
       ) : timeline.length === 0 ? (
         <EmptyState
           icon={Sprout}
+          image={["graduate", "new-home", "newborn"]}
           title="Your journey starts here"
           description="Add a life event such as a graduation, a new job or a move, or upload a document. Each one becomes a stop on your roadmap."
           action={<Link to="/life-events/add" className={buttonClass("primary")}><Plus size={16} /> Add your first life event</Link>}
