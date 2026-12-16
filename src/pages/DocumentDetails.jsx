@@ -4,7 +4,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import AnalysisCard from "../components/documents/AnalysisCard";
 import CategoryIcon from "../components/documents/CategoryIcon";
+import MotionStyles from "../components/documents/MotionStyles";
 import SharingCard from "../components/documents/SharingCard";
 import { canManage, downloadBlob, formatBytes, ROLE_LABELS } from "../components/documents/categories";
 import DocumentNotFound from "../components/DocumentNotFound";
@@ -38,6 +40,8 @@ export default function DocumentDetails() {
 
 function Details({ document }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const ai = useAiStatus(user);
   const { busy, run } = useAction();
   const [modal, setModal] = useState(null);
   const manage = canManage(document.role);
@@ -64,6 +68,7 @@ function Details({ document }) {
 
   return (
     <div className="space-y-6">
+      <MotionStyles />
       <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
         <ArrowLeft size={16} /> Documents
       </Link>
@@ -106,6 +111,7 @@ function Details({ document }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="min-w-0 space-y-6">
           <FieldsCard document={document} />
+          {document.file && <AnalysisCard document={document} canRerun={manage} aiReady={ai.ready && document.role === "owner"} />}
           <VersionHistory document={document} />
         </div>
         <div className="min-w-0 space-y-6">

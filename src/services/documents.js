@@ -47,7 +47,10 @@ const upload = { timeout: LONG_TIMEOUT };
 export const documentService = {
   create: (form, ownerId) => api.post("/documents", form, { ...upload, params: { owner: ownerId || undefined } }),
   update: (id, form) => api.put(url(id), form, upload),
+  // Reads a chosen file before saving: { suggestion }
   extract: (form) => api.post("/documents/extract", form, upload),
+  getAnalysis: (id) => api.get(`${url(id)}/analysis`),
+  analyse: (id, body = {}) => api.post(`${url(id)}/analysis`, body),
   ask: (id, body) => api.post(`${url(id)}/ask`, { ...body, consent: true }, upload),
   getFile: (id, version) => api.get(`${url(id)}/file`, { ...upload, responseType: "blob", params: { version } }),
   remove: (id) => api.delete(url(id)),

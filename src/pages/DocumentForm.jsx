@@ -1,8 +1,11 @@
-import { ArrowLeft, Camera, FilePen, FilePlus2, FileText, Info, Plus, Sparkles, Trash2, UploadCloud, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, FilePen, FilePlus2, FileText, Info, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import CategoryIcon from "../components/documents/CategoryIcon";
 import { CATEGORIES, formatBytes } from "../components/documents/categories";
+import MotionStyles from "../components/documents/MotionStyles";
+import { scannedClass } from "../components/documents/scan";
+import { ScanBadge, ScanReview } from "../components/documents/ScanReview";
 import DocumentNotFound from "../components/DocumentNotFound";
 import LoadState from "../components/LoadState";
 import { Button, buttonClass, Card, Field, IconButton, inputClass, Notice, PageHeader } from "../components/ui";
@@ -50,17 +53,27 @@ export default function DocumentForm({ document }) {
   const { user } = useAuth();
   const ai = useAiStatus(user);
   const { busy, error, run } = useAction();
-  const extracting = useAction();
   const nextId = useRef(1);
   const withIds = (fields) => fields.map((field) => ({ ...field, id: nextId.current++ }));
+  // Links from checklists and the assistant can suggest a title and category
+  const linkedCategory = !document && CATEGORIES.includes(params.get("category")) ? params.get("category") : "";
   const [values, setValues] = useState(() => {
-    const { title, number, category, issueDate, expiryDate, customFields } = document || blank;
+    const linked = { ...blank, title: (params.get("title") || "").slice(0, 120), category: linkedCategory || blank.category };
+    const { title, number, category, issueDate, expiryDate, customFields } = document || linked;
     return { title, number, category, issueDate, expiryDate: expiryDate || "", customFields: customFields.map((field, index) => ({ ...field, id: `saved-${index}` })) };
   });
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState("");
-  const [filled, setFilled] = useState(false);
+  // What reading the chosen file found and filled in: see ScanReview
+  const [scan, setScan] = useState(null);
+  const [categoryTouched, setCategoryTouched] = useState(Boolean(document || linkedCategory));
+  const scanRun = useRef(0);
+  const latest = useRef(values);
+  useEffect(() => {
+    latest.current = values;
+  });
   const [dragging, setDragging] = useState(false);
+  const [savedOk, setSavedOk] = useState(false);
   const fullHistory = document && document.versions.length >= MAX_VERSIONS;
   const dateProblem = values.expiryDate && values.issueDate && values.expiryDate < values.issueDate;
 
@@ -74,8 +87,110 @@ export default function DocumentForm({ document }) {
     if (!FILE_TYPES.includes(chosen.type)) return setFileError("Please choose a PDF, JPG, PNG or WebP file.");
     if (chosen.size > MAX_FILE_MB * 1024 * 1024) return setFileError(`That file is ${formatBytes(chosen.size)}. The maximum is ${MAX_FILE_MB} MB.`);
     setFile(chosen);
-    setFilled(false);
+    undoScan();
+    readFile(chosen);
   }
+
+  function removeFile() {
+    scanRun.current += 1;
+    undoScan();
+    setScan(null);
+    setFile(null);
+  }
+
+  // Reads the file on the server (or with Claude, if the user agreed) and fills in empty fields
+  async function readFile(chosen, { ai = false } = {}) {
+    const run = ++scanRun.current;
+    setScan({ status: "reading", ai });
+    try {
+      const form = new FormData();
+      form.set("file", chosen);
+      if (ai) form.set("consent", "true");
+      const { suggestion } = await documentService.extract(form);
+      if (run === scanRun.current) applyScan(suggestion);
+    } catch (err) {
+      if (run === scanRun.current) setScan({ status: "error", error: err.message });
+    }
+  }
+
+  function applyScan(suggestion) {
+    const current = latest.current;
+    const filled = {};
+    const conflicts = {};
+    const next = { ...current };
+    const offer = (key, value, confidence) => {
+      if (!value) return;
+      if (!String(current[key] || "").trim()) {
+        filled[key] = { previous: current[key], value, confidence };
+        next[key] = value;
+      } else if (current[key].trim().toLowerCase() !== value.toLowerCase()) {
+        conflicts[key] = { value, confidence };
+      }
+    };
+    offer("title", suggestion.title, suggestion.confidence.title);
+    if (!categoryTouched && suggestion.documentType !== "other" && suggestion.category !== current.category) {
+      filled.category = { previous: current.category, value: suggestion.category, confidence: suggestion.confidence.category };
+      next.category = suggestion.category;
+    }
+    offer("number", suggestion.number, suggestion.confidence.number);
+    offer("issueDate", suggestion.issueDate, suggestion.confidence.issueDate);
+    offer("expiryDate", suggestion.expiryDate, suggestion.confidence.expiryDate);
+    const names = new Set([...BUILT_IN_FIELDS, ...current.customFields.map(({ name }) => name.trim().toLowerCase())]);
+    const room = MAX_CUSTOM_FIELDS - current.customFields.length;
+    const added = withIds(
+      suggestion.customFields
+        .filter(({ name, value }) => name.trim() && value.trim() && !names.has(name.trim().toLowerCase()))
+        .slice(0, Math.max(0, room))
+        .map(({ name, value, confidence }) => ({ name, value, scanValue: value, confidence })),
+    );
+    next.customFields = [...current.customFields, ...added];
+    setValues(next);
+    setScan({ status: "done", suggestion, filled, conflicts, added: added.map(({ id }) => id), undone: false });
+  }
+
+  // Puts back what was there before, leaving anything the user has since changed
+  function undoScan() {
+    setScan((current) => {
+      if (current?.status !== "done" || current.undone) return current;
+      setValues((form) => {
+        const next = { ...form, customFields: form.customFields.filter(({ id, value, scanValue }) => !(current.added.includes(id) && value === scanValue)) };
+        for (const [key, { previous, value }] of Object.entries(current.filled)) if (form[key] === value) next[key] = previous;
+        return next;
+      });
+      return { ...current, undone: true };
+    });
+  }
+
+  function useConflict(key) {
+    const { value, confidence } = scan.conflicts[key];
+    const conflicts = Object.fromEntries(Object.entries(scan.conflicts).filter(([name]) => name !== key));
+    setScan({ ...scan, conflicts, filled: { ...scan.filled, [key]: { previous: values[key], value, confidence } } });
+    setValues((form) => ({ ...form, [key]: value }));
+  }
+
+  async function readWithAi() {
+    const agreed = await confirmAction({
+      title: "Read this file with Claude AI?",
+      message: "This sends the file to Anthropic's Claude AI service, which is often more accurate with photos and handwriting. It is not used to train models. Nothing is saved until you press Save.",
+      confirmLabel: "Send and read",
+      tone: "primary",
+    });
+    if (!agreed) return;
+    undoScan();
+    readFile(file, { ai: true });
+  }
+
+  // Marks a field filled from the scan while it still holds the scanned value
+  const fromScan = (key) => {
+    const entry = scan?.status === "done" && !scan.undone && scan.filled[key];
+    return entry && values[key] === entry.value ? entry : null;
+  };
+  const FILL_ORDER = ["title", "category", "number", "issueDate", "expiryDate"];
+  const scanClass = (key) => (fromScan(key) ? scannedClass(FILL_ORDER.filter((name) => scan.filled[name]).indexOf(key)) : "");
+  const scanLabel = (key, label) => {
+    const entry = fromScan(key);
+    return entry ? <>{label}<ScanBadge confidence={entry.confidence} /></> : label;
+  };
 
   function chooseFile(event) {
     pick(event.target.files[0]);
@@ -88,35 +203,9 @@ export default function DocumentForm({ document }) {
     pick(event.dataTransfer.files[0]);
   }
 
-  async function autoFill() {
-    const agreed = await confirmAction({
-      title: "Read details with AI?",
-      message: "This sends the file to Anthropic's Claude AI service to read its details. Nothing is saved until you check the form and press Save.",
-      confirmLabel: "Send and fill in",
-      tone: "primary",
-    });
-    if (!agreed) return;
-    const ok = await extracting.run(async () => {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("consent", "true");
-      const { fields } = await documentService.extract(form);
-      const extra = withIds(fields.customFields.filter(({ name, value }) => name.trim() && value.trim()));
-      setValues((current) => ({
-        title: fields.title || current.title,
-        number: fields.number || current.number,
-        category: fields.category || current.category,
-        issueDate: fields.issueDate || current.issueDate,
-        expiryDate: fields.expiryDate || current.expiryDate,
-        customFields: [...current.customFields, ...extra].slice(0, MAX_CUSTOM_FIELDS),
-      }));
-      setFilled(true);
-    });
-    if (ok) toast("Details filled in. Please check them.");
-  }
-
   function handleSubmit(event) {
     event.preventDefault();
+    if (savedOk) return;
     run(async () => {
       const problem = validate(values);
       if (problem) throw new Error(problem);
@@ -125,8 +214,11 @@ export default function DocumentForm({ document }) {
       form.set("customFields", JSON.stringify(values.customFields.map(({ name, value }) => ({ name: name.trim(), value: value.trim() }))));
       if (file) form.set("file", file);
       const saved = document ? await documentService.update(document.id, form) : await documentService.create(form, owner);
+      setSavedOk(true);
       toast(document ? "Document updated" : "Document added");
-      navigate(`/documents/${saved.document.id}`, { replace: true });
+      // Let the check mark play before leaving (instant when motion is reduced)
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => navigate(`/documents/${saved.document.id}`, { replace: true }), reduced ? 0 : 650);
     });
   }
 
@@ -135,6 +227,7 @@ export default function DocumentForm({ document }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      <MotionStyles />
       <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
         <ArrowLeft size={16} /> {document ? "Back to document" : "Back to documents"}
       </Link>
@@ -152,10 +245,10 @@ export default function DocumentForm({ document }) {
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={drop}
-            className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? "border-indigo-400 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-950/60" : "border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-950/40"}`}
+            className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? "dn-pulse border-indigo-400 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-950/60" : "border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-slate-950/40"}`}
           >
             {currentFile ? (
-              <SelectedFile file={file} saved={!file && document?.file} onRemove={file && (() => { setFile(null); setFilled(false); })} />
+              <SelectedFile file={file} saved={!file && document?.file} onRemove={file && removeFile} scanning={scan?.status === "reading"} />
             ) : (
               <>
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-indigo-300 dark:ring-slate-700">
@@ -178,34 +271,29 @@ export default function DocumentForm({ document }) {
           <Notice className="mt-3">{fileError}</Notice>
 
           {file && (
-            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-purple-200/70 bg-purple-50/60 p-4 sm:flex-row sm:items-center dark:border-purple-900 dark:bg-purple-950/30">
-              <Sparkles size={20} className="shrink-0 text-purple-600 dark:text-purple-300" aria-hidden="true" />
-              <div className="flex-1 text-sm">
-                <p className="font-semibold text-slate-900 dark:text-white">Fill in the form from this file</p>
-                <p className="text-slate-600 dark:text-slate-300">
-                  {ai.server === false
-                    ? "AI reading isn't available on this server, so please type the details below."
-                    : !ai.enabled
-                      ? <>Turn on AI features in <Link to="/settings" className="font-semibold underline">Settings</Link> to read details from the file.</>
-                      : "AI reads the title, number and dates. You check them before saving."}
-                </p>
-              </div>
-              {ai.ready && <Button tone="outline" size="sm" onClick={autoFill} loading={extracting.busy}><Sparkles size={16} /> Fill in</Button>}
+            <div className="mt-4" aria-live="polite">
+              <ScanReview
+                scan={scan}
+                aiReady={ai.ready}
+                onUndo={undoScan}
+                onReapply={() => applyScan(scan.suggestion)}
+                onUseConflict={useConflict}
+                onRetry={() => readFile(file)}
+                onUseAi={readWithAi}
+              />
             </div>
           )}
-          <Notice className="mt-3">{extracting.error}</Notice>
-          {filled && <Notice tone="info" className="mt-3">Details were filled in by AI. Please check each one before saving.</Notice>}
         </Card>
 
         <Card title="Details">
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Title" required maxLength={120} value={values.title} onChange={set("title")} placeholder="e.g. Passport" className="md:col-span-2" />
-            <Field label="Category" as="select" required value={values.category} onChange={set("category")}>
+            <Field label={scanLabel("title", "Title")} required maxLength={120} value={values.title} onChange={set("title")} placeholder="e.g. Passport" className={`md:col-span-2 ${scanClass("title")}`} />
+            <Field label={scanLabel("category", "Category")} as="select" required value={values.category} onChange={(event) => { setCategoryTouched(true); set("category")(event); }} className={scanClass("category")}>
               {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
             </Field>
-            <Field label="Document number" required maxLength={80} value={values.number} onChange={set("number")} autoComplete="off" spellCheck={false} placeholder="As printed on the document" />
-            <Field label="Issue date" type="date" required value={values.issueDate} onChange={set("issueDate")} />
-            <Field label="Expiry date" type="date" min={values.issueDate || undefined} value={values.expiryDate} onChange={set("expiryDate")} hint="Leave empty if it never expires. We remind you before it does." />
+            <Field label={scanLabel("number", "Document number")} required maxLength={80} value={values.number} onChange={set("number")} autoComplete="off" spellCheck={false} placeholder="As printed on the document" className={scanClass("number")} />
+            <Field label={scanLabel("issueDate", "Issue date")} type="date" required value={values.issueDate} onChange={set("issueDate")} className={scanClass("issueDate")} />
+            <Field label={scanLabel("expiryDate", "Expiry date")} type="date" min={values.issueDate || undefined} value={values.expiryDate} onChange={set("expiryDate")} hint="Leave empty if it never expires. We remind you before it does." className={scanClass("expiryDate")} />
           </div>
           <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
             <CategoryIcon category={values.category} size="sm" />
@@ -221,7 +309,7 @@ export default function DocumentForm({ document }) {
           {values.customFields.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No custom fields yet.</p>}
           <div className="space-y-3">
             {values.customFields.map((field, index) => (
-              <div key={field.id} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
+              <div key={field.id} className={`grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_1.5fr_auto] ${field.scanValue !== undefined && field.value === field.scanValue && !scan?.undone ? scannedClass(Object.keys(scan?.filled || {}).length + Math.max(0, scan?.added?.indexOf(field.id) ?? 0)) : ""}`}>
                 <input required maxLength={60} value={field.name} onChange={(event) => updateField(field.id, "name", event.target.value)} aria-label={`Field ${index + 1} name`} placeholder="Name, e.g. Holder" className={`min-w-0 ${inputClass}`} />
                 <input required maxLength={500} value={field.value} onChange={(event) => updateField(field.id, "value", event.target.value)} aria-label={`Field ${index + 1} value`} placeholder="Value" className={`col-span-1 row-start-2 min-w-0 sm:row-start-auto ${inputClass}`} />
                 <IconButton label={`Remove field ${index + 1}`} tone="danger" className="self-center sm:row-start-auto" onClick={() => setFields((fields) => fields.filter(({ id }) => id !== field.id))}>
@@ -241,8 +329,8 @@ export default function DocumentForm({ document }) {
         <Notice>{error}</Notice>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link to={backTo} className={buttonClass("outline")}>Cancel</Link>
-          <Button type="submit" loading={busy} disabled={fullHistory || Boolean(dateProblem)}>
-            {busy ? "Saving…" : document ? "Save changes" : "Save document"}
+          <Button type="submit" tone={savedOk ? "success" : "primary"} loading={busy} disabled={fullHistory || Boolean(dateProblem)}>
+            {savedOk ? <><Check size={17} className="dn-pop" /> Saved</> : busy ? "Saving…" : document ? "Save changes" : "Save document"}
           </Button>
         </div>
         <p className="flex items-center justify-end gap-1.5 text-xs text-slate-400"><Info size={13} /> Fields marked * are required.</p>
@@ -251,7 +339,7 @@ export default function DocumentForm({ document }) {
   );
 }
 
-function SelectedFile({ file, saved, onRemove }) {
+function SelectedFile({ file, saved, onRemove, scanning }) {
   const [thumb, setThumb] = useState("");
   useEffect(() => {
     if (!file?.type.startsWith("image/")) return undefined;
@@ -263,11 +351,14 @@ function SelectedFile({ file, saved, onRemove }) {
   const info = file || saved;
   return (
     <div className="mx-auto flex max-w-md items-center gap-3 rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
-      {file && thumb ? (
-        <img src={thumb} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-      ) : (
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><FileText size={22} /></span>
-      )}
+      <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
+        {file && thumb ? (
+          <img src={thumb} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="grid h-full w-full place-items-center bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><FileText size={24} /></span>
+        )}
+        {scanning && <span className="dn-scanline" aria-hidden="true" />}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-slate-900 dark:text-white">{info.name}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">{formatBytes(info.size)} · {file ? "New file" : "Current file"}</p>

@@ -1,14 +1,24 @@
 import express from "express";
 import { allows, getRole, logAccess, resolveOwner } from "../lib/access.js";
-import { explainDocument, extractDocument } from "../lib/ai.js";
+import { explainDocument } from "../lib/ai.js";
+import { analyseFile, toSuggestion } from "../lib/analysis/index.js";
+import { analysisView, deleteAnalysis, queueAnalysis } from "../lib/analysis/service.js";
+import { env } from "../config/env.js";
 import { documentFields, parseDocument, toPublicDocument } from "../lib/documents.js";
 import { detectFileType, readFile, receiveUpload, sendFile, storeFile } from "../lib/files.js";
 import { fail, findOr404, handle, text } from "../lib/http.js";
 import { requireAuth, requireRecentConfirmation } from "../middleware/auth.js";
-import { aiLimiter } from "../middleware/rateLimit.js";
+import { aiLimiter, limiter } from "../middleware/rateLimit.js";
 import { Document, DocumentFile, LifeEvent, Share } from "../models/index.js";
 
 const MAX_VERSIONS = 20;
+// Reading a file is heavy, so each account gets a budget
+const analysisLimiter = limiter("analysis", {
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  keyGenerator: (req) => String(req.userId),
+  message: { error: "Too many documents read. Please try again in 15 minutes." },
+});
 const router = express.Router();
 router.use(requireAuth);
 
@@ -36,6 +46,13 @@ function requireAiConsent(req) {
   if (String(req.body?.consent) !== "true") fail(400, "Please agree to send this document to the AI service");
 }
 
+// Claude reads the file only when the server, the user's settings and this request all allow it
+const useAi = (req) => env.AI_ENABLED && req.user.preferences.aiEnabled && String(req.body?.consent) === "true";
+
+// Starts reading the file in the background; saving never waits for it or fails because of it
+const analyseLater = (doc) =>
+  queueAnalysis(doc).catch((error) => console.error("Couldn't queue document analysis:", error.message));
+
 router.get("/", handle(async (req, res) => {
   const { ownerId, role } = await resolveOwner(req, "view");
   const docs = await Document.find({ userId: ownerId }).sort({ createdAt: -1 });
@@ -59,13 +76,22 @@ router.post("/", receiveUpload, handle(async (req, res) => {
     if (doc.file?.id) await DocumentFile.deleteOne({ _id: doc.file.id });
     throw error;
   }
+  if (doc.file?.id) await analyseLater(doc);
   res.status(201).json({ document: toPublicDocument(doc, role) });
 }));
 
-router.post("/extract", aiLimiter, receiveUpload, handle(async (req, res) => {
-  requireAiConsent(req);
+// Reads a file for the form before it is saved. Nothing is stored.
+router.post("/extract", analysisLimiter, receiveUpload, handle(async (req, res) => {
   if (!req.file) fail(400, "Please choose a file");
-  res.json({ fields: await extractDocument(detectFileType(req.file.buffer), req.file.buffer) });
+  const type = detectFileType(req.file.buffer);
+  let result;
+  try {
+    result = await analyseFile({ data: req.file.buffer, type, useAi: useAi(req) });
+  } catch (error) {
+    console.error("Document reading failed:", error.message);
+    fail(422, "This file couldn't be read. Please fill in the details yourself.");
+  }
+  res.json({ suggestion: toSuggestion(result, result.engine) });
 }));
 
 router.get("/:id", load("view"), handle(async (req, res) => {
@@ -90,7 +116,19 @@ router.put("/:id", load("manage"), receiveUpload, handle(async (req, res) => {
     if (newFile) await DocumentFile.deleteOne({ _id: newFile.id });
     throw error;
   }
+  if (newFile) await analyseLater(doc);
   res.json({ document: toPublicDocument(doc, req.role) });
+}));
+
+router.get("/:id/analysis", load("view"), handle(async (req, res) => {
+  res.json({ analysis: await analysisView(req.document, toPublicDocument(req.document, req.role)) });
+}));
+
+router.post("/:id/analysis", analysisLimiter, load("manage"), handle(async (req, res) => {
+  if (!req.document.file?.id) fail(400, "This document has no file to read");
+  // Only the owner can agree to send their file to the AI service
+  const record = await queueAnalysis(req.document, { useAi: req.role === "owner" && useAi(req) });
+  res.status(202).json({ analysis: { status: record.status, startedAt: record.startedAt } });
 }));
 
 router.get("/:id/file", load("view"), handle(async (req, res) => {
@@ -122,6 +160,7 @@ router.delete("/:id", load("manage"), requireRecentConfirmation, handle(async (r
   await DocumentFile.deleteMany({ _id: { $in: files } });
   // Otherwise life events keep a link to it and can't be saved again
   await LifeEvent.updateMany({ userId: doc.userId, documentIds: doc._id }, { $pull: { documentIds: doc._id } });
+  await deleteAnalysis(doc._id);
   await doc.deleteOne();
   res.status(204).end();
 }));
