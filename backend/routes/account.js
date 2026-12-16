@@ -12,7 +12,11 @@ import { loginLimiter } from "../middleware/rateLimit.js";
 import {
   AccessLog, ConsentRequest, Document, DocumentFile, EmailToken, EmergencyContact, FamilyLink, LifeEvent, Reminder, Session, Share, User,
 } from "../models/index.js";
+import { DocumentAnalysis } from "../models/analysis.js";
+import { Conversation } from "../models/assistant.js";
+import { Profile } from "../models/profile.js";
 import { toPublicLifeEvent } from "./lifeEvents.js";
+import { loadProfile } from "./profile.js";
 import { newPassword, toPublicUser } from "./auth.js";
 
 const router = express.Router();
@@ -90,7 +94,7 @@ const safeName = (name) => name.replace(/[\\/:*?"<>|\p{Cc}]/gu, "_").replace(/^\
 
 router.get("/export", requireRecentConfirmation, handle(async (req, res) => {
   const mine = { ownerId: req.userId };
-  const [documents, shares, history, family, reminders, requests, lifeEvents] = await Promise.all([
+  const [documents, shares, history, family, reminders, requests, lifeEvents, profile] = await Promise.all([
     Document.find({ userId: req.userId }),
     Share.find(mine).select("-token -tokenHash -__v"),
     AccessLog.find(mine).select("-__v"),
@@ -98,6 +102,7 @@ router.get("/export", requireRecentConfirmation, handle(async (req, res) => {
     Reminder.find({ userId: req.userId }).select("-__v"),
     ConsentRequest.find({ requesterId: req.userId }).select("-__v"),
     LifeEvent.find({ userId: req.userId }),
+    loadProfile(req.userId),
   ]);
 
   res.attachment("diginest-export.zip");
@@ -109,7 +114,7 @@ router.get("/export", requireRecentConfirmation, handle(async (req, res) => {
   zip.pipe(res);
   const emergencyCard = req.user.emergencyCard ? decryptJson(req.user.emergencyCard) : null;
   zip.append(
-    JSON.stringify({ account: toPublicUser(req.user), emergencyCard, documents: documents.map((doc) => toPublicDocument(doc)), shares, history, family, reminders, requests, lifeEvents: lifeEvents.map(toPublicLifeEvent) }, null, 2),
+    JSON.stringify({ account: toPublicUser(req.user), emergencyCard, documents: documents.map((doc) => toPublicDocument(doc)), shares, history, family, reminders, requests, lifeEvents: lifeEvents.map(toPublicLifeEvent), profile: { ...profile.profile, completed: profile.completed } }, null, 2),
     { name: "data.json" },
   );
   try {
@@ -137,7 +142,7 @@ router.delete("/", loginLimiter, requireRecentConfirmation, handle(async (req, r
     Share.deleteMany(owned), AccessLog.deleteMany(owned), EmergencyContact.deleteMany(owned),
     FamilyLink.deleteMany({ $or: [owned, { memberId: userId }] }),
     ConsentRequest.deleteMany({ requesterId: userId }),
-    DocumentFile.deleteMany({ userId }), Document.deleteMany({ userId }), Reminder.deleteMany({ userId }), LifeEvent.deleteMany({ userId }), EmailToken.deleteMany({ userId }),
+    DocumentFile.deleteMany({ userId }), Document.deleteMany({ userId }), Reminder.deleteMany({ userId }), LifeEvent.deleteMany({ userId }), Profile.deleteMany({ userId }), DocumentAnalysis.deleteMany({ userId }), Conversation.deleteMany({ userId }), EmailToken.deleteMany({ userId }),
   ]);
   // Last, so a failure above leaves an account that can try again
   await User.deleteOne({ _id: userId });

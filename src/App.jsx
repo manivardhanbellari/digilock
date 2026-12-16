@@ -40,6 +40,8 @@ const FamilyGroup = lazy(() => import("./pages/FamilyGroup"));
 const Reminders = lazy(() => import("./pages/Reminders"));
 const LifeGraph = lazy(() => import("./pages/LifeGraph"));
 const Settings = lazy(() => import("./pages/Settings"));
+const Assistant = lazy(() => import("./pages/Assistant"));
+const Onboarding = lazy(() => import("./pages/Onboarding"));
 
 export default function App() {
   return (
@@ -58,6 +60,7 @@ export default function App() {
                 <Route path="/s" element={<SharedDocument />} />
                 <Route path="/card" element={<EmergencyCard />} />
                 <Route path="/offline" element={<OfflineDocuments />} />
+                <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
                 <Route
                   element={
                     <ProtectedRoute>
@@ -84,6 +87,7 @@ export default function App() {
                   <Route path="/reminders" element={<Reminders />} />
                   <Route path="/life-graph" element={<LifeGraph />} />
                   <Route path="/settings" element={<Settings />} />
+                  <Route path="/assistant" element={<Assistant />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
